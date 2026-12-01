@@ -28,7 +28,8 @@ function weekdaysBack(n: number, end: Date): Date[] {
   }
   return out;
 }
-const days = weekdaysBack(29, new Date('2026-10-02T12:00:00Z'));
+// The 29 weekdays up to yesterday, so the example always reads as current.
+const days = weekdaysBack(29, new Date(Date.now() - 86_400_000));
 const at = (i: number, h = 9) => new Date(Date.UTC(days[i]!.getUTCFullYear(), days[i]!.getUTCMonth(), days[i]!.getUTCDate(), h));
 const day = (i: number) => days[i]!.toISOString().slice(0, 10);
 
@@ -53,6 +54,9 @@ async function main() {
     await createAgent(tx, { id: 'momentum-1', name: 'Momentum' });
     await createAgent(tx, { id: 'meanrev-1', name: 'Mean reversion' });
     await createAgent(tx, { id: 'div-1', name: 'Dividend' });
+    await createAgent(tx, { id: 'world-index-fund', name: 'World index fund', strategy: 'hold' });
+    await allocate(tx, 'world-index-fund', parseMoney('1000.00'), at(0));
+    await start(tx, 'world-index-fund', 'seed');
     for (const s of ['AZN', 'ULVR', 'ISF']) await addToUniverse(tx, 'momentum-1', s, 'seed');
     for (const s of ['GSK', 'ULVR', 'BARC']) await addToUniverse(tx, 'meanrev-1', s, 'seed');
     for (const s of ['LGEN', 'NG', 'SSE']) await addToUniverse(tx, 'div-1', s, 'seed');
@@ -70,6 +74,7 @@ async function main() {
   let k = 0;
   const buy = (agentId: string, symbol: string, qty: string) =>
     submitOrder(broker, { agentId, symbol, side: 'buy', qty: parseQty(qty), idempotencyKey: `seed-${k++}` });
+  await buy('world-index-fund', 'VWRP', '6.8');
   await buy('momentum-1', 'AZN', '4');
   await buy('momentum-1', 'ULVR', '12');
   await buy('momentum-1', 'ISF', '72');
@@ -77,6 +82,7 @@ async function main() {
   await buy('meanrev-1', 'ULVR', '5');
   await buy('meanrev-1', 'BARC', '120');
   await syncFills(broker);
+  await pool.query(`update ledger.fills set filled_at = $1 where symbol = 'VWRP'`, [at(0, 10)]);
   await pool.query(`update ledger.fills set filled_at = $1 where symbol = 'AZN'`, [at(4, 11)]);
   await pool.query(`update ledger.fills set filled_at = $1 where symbol = 'ISF'`, [at(28, 15)]);
   await pool.query(`update ledger.fills set filled_at = $1 where symbol = 'GSK'`, [at(6, 11)]);
@@ -100,9 +106,11 @@ async function main() {
     const momEq = Math.round(momIn * 100 * (1 + mom[i]! / 100));
     const mrEq = i >= 3 ? Math.round(1000 * 100 * (1 + mr[i]! / 100)) : null;
     const divEq = i >= 25 ? 60000 : null;
-    const poolMinor = 510000 - (momIn * 100) - (i >= 3 ? 100000 : 0) - (i >= 25 ? 60000 : 0) - (i < 10 ? 110000 : 0);
-    const fundEq = momEq + (mrEq ?? 0) + (divEq ?? 0) + poolMinor;
-    const rows: [string | null, number][] = [['momentum-1', momEq], [null, fundEq]];
+    // The index-fund agent tracks the benchmark, a touch behind for its buying cost.
+    const holdEq = Math.round(100000 * (bench[i]! / bench[0]!)) - 130;
+    const poolMinor = 510000 - 100000 - (momIn * 100) - (i >= 3 ? 100000 : 0) - (i >= 25 ? 60000 : 0) - (i < 10 ? 110000 : 0);
+    const fundEq = momEq + holdEq + (mrEq ?? 0) + (divEq ?? 0) + poolMinor;
+    const rows: [string | null, number][] = [['momentum-1', momEq], ['world-index-fund', holdEq], [null, fundEq]];
     if (mrEq !== null && i <= 26) rows.push(['meanrev-1', mrEq]);
     if (divEq !== null) rows.push(['div-1', divEq]);
     for (const [agent, eq] of rows) {
@@ -119,7 +127,7 @@ async function main() {
       [new Date(at(i, 22).getTime() + 40 * 60_000), fundEq, JSON.stringify({ summary: 'Reconciled clean.' })],
     );
   }
-  await pool.query(`update ledger.agents set daily_loss_cap_pct = 3`);
+  await pool.query(`update ledger.agents set daily_loss_cap_pct = 3 where strategy <> 'hold'`);
   await inTransaction((tx) => halt(tx, 'meanrev-1', 'owner', 'BARC feed looks wrong'));
   console.log('seeded six weeks of example history into the local database');
   await closePool();
