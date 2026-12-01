@@ -78,11 +78,12 @@ export async function readiness(tx: Sql, now = new Date()): Promise<Readiness> {
      ) as tested`,
   );
 
-  // Agents that make decisions. A hold agent has no cap on purpose.
+  // Agents that follow a rule. A hold agent has no cap on purpose, and a
+  // hand-traded one has no rule for a cap to stop.
   const limits = await tx.query<{ active: string; limited: string }>(
     `select count(*)::text as active,
             count(*) filter (where daily_loss_cap_pct is not null)::text as limited
-       from ledger.agents where status <> 'killed' and strategy <> 'hold'`,
+       from ledger.agents where status <> 'killed' and strategy not in ('hold', 'manual')`,
   );
 
   return {
@@ -120,10 +121,10 @@ const shares = (qty: string) => formatQty(parseQty(qty)).replace(/\.?0+$/, '');
 /** Fills, controls, checks and money movements, newest first. */
 export async function activity(tx: Sql, limit = 100): Promise<ActivityItem[]> {
   const fills = await tx.query<{
-    at: Date; agent_id: string; symbol: string; side: string; qty: string; price_minor: bigint; fee_minor: bigint; key: string;
+    at: Date; agent_id: string; symbol: string; side: string; qty: string; price_minor: bigint; fee_minor: bigint; key: string; note: string | null;
   }>(
     `select f.filled_at as at, f.agent_id, f.symbol, f.side::text as side, f.qty::text as qty,
-            f.price_minor, f.fee_minor, o.idempotency_key as key
+            f.price_minor, f.fee_minor, o.idempotency_key as key, o.note
        from ledger.fills f join ledger.orders o on o.id = f.order_id
       order by f.filled_at desc limit $1`,
     [limit],
@@ -154,7 +155,8 @@ export async function activity(tx: Sql, limit = 100): Promise<ActivityItem[]> {
   const items: ActivityItem[] = [
     ...fills.rows.map((f) => {
       const gross = (parseQty(f.qty) * f.price_minor) / 100_000_000n;
-      const tags = [f.key.startsWith('kill:') ? 'sold by Kill' : 'placed by the agent'];
+      const tags = [f.key.startsWith('kill:') ? 'sold by Kill' : f.key.startsWith('manual:') ? 'placed by you' : 'placed by the agent'];
+      if (f.note) tags.push(`“${f.note}”`);
       if (f.fee_minor > 0n) tags.push(`fee ${pounds(f.fee_minor)}`);
       return {
         at: f.at.toISOString(),

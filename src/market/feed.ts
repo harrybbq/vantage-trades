@@ -173,3 +173,30 @@ export async function refreshPrices(
 
   return { priced: accepted.length, rejected, symbols, skipped, requests };
 }
+
+/**
+ * Price one symbol now, for an order the owner is about to place by hand.
+ *
+ * The scheduled run prices what agents already watch. A share the owner has
+ * only just typed has no price, and the simulator cannot fill an order
+ * without one. This asks for that one symbol — two requests at most, out of
+ * the day's 25 — rather than refreshing everything.
+ */
+export async function priceSymbol(
+  symbol: string,
+  fetchImpl: typeof fetch = fetch,
+  now: () => Date = () => new Date(),
+  options: FetchOptions = {},
+): Promise<{ priced: boolean; reason?: string }> {
+  if (!usingPaperBroker()) return { priced: false, reason: 'prices come from the broker, not the feed' };
+
+  const { quotes, rejected } = await fetchQuotes([symbol], fetchImpl, now, undefined, {
+    book: databaseBook(),
+    ...options,
+  });
+  const quote = quotes[0];
+  if (!quote) return { priced: false, reason: rejected[0]?.reason ?? 'the price feed returned nothing' };
+
+  await inTransaction((tx) => new PaperBroker(tx).setPrice(quote.symbol, quote.priceMinor, quote.asOf));
+  return { priced: true };
+}

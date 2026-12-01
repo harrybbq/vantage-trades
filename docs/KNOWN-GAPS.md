@@ -55,6 +55,15 @@ transitions take a row lock (#14).
 - **The local dev server allows any origin (#16).** Local only; never deployed.
 - **The `stats` action is no longer used by the panel (#19).** Harmless;
   remove with its tests in a tidy-up.
+- **Two hand orders at the same instant are checked separately.** A hand
+  buy is checked against the agent's cash and then placed. Two buys sent at
+  the same moment from two browser tabs could each pass the check and
+  together outrun the cash; the second fill would then be refused by the
+  ledger and show at the next check. One dialog cannot do this: its button
+  is dead while an order is in flight, and a repeat carries the same key.
+- **A hand order for a share nobody has priced spends feed requests.** Up to
+  two of the day's 25. Typing many new codes in one day can leave the evening
+  price run short; it says so in its alert.
 - **Alerts are only as reliable as the scheduler.** The watchdog is a
   separate function, but it runs on the same platform as the jobs it
   watches. If Netlify's scheduler stops entirely, nothing is sent. The

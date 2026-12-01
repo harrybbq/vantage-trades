@@ -90,6 +90,7 @@
 .vt .btn { border: 1px solid var(--border); background: var(--raised); border-radius: 9px; padding: 7px 12px; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
 .vt .btn:hover { border-color: var(--muted); }
 .vt .v-sm { padding: 5px 10px; font-size: 13px; }
+.vt .v-xs { padding: 2px 8px; font-size: 12px; }
 .vt .v-primary { background: var(--em); border-color: var(--em); color: #fff; }
 .vt .v-danger { color: var(--danger); border-color: color-mix(in srgb, var(--danger) 40%, var(--border)); }
 .vt .v-halt-all { background: var(--danger); border-color: var(--danger); color: var(--on-danger); font-weight: 600; }

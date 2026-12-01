@@ -58,7 +58,9 @@ export async function runAllAgents(
 ): Promise<number> {
   const agents = await inTransaction(async (tx) => {
     const result = await tx.query<RunningAgent>(
-      `select id, strategy from ledger.agents where status = 'running' order by id`,
+      // An agent the owner trades by hand has no rule to run.
+      `select id, strategy from ledger.agents
+        where status = 'running' and strategy <> 'manual' order by id`,
     );
     return result.rows;
   });

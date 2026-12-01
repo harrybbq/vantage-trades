@@ -23,7 +23,9 @@ import { controlPanelView, type ControlPanelView } from './view.js';
 import { PaperBroker } from '../broker/paper.js';
 import { usingPaperBroker } from '../broker/config.js';
 import { runDailyReconcile } from '../jobs/daily-reconcile.js';
-import { refreshPrices } from '../market/feed.js';
+import { refreshPrices, priceSymbol } from '../market/feed.js';
+import { placeManualOrder, ManualOrderRefused, type ManualDeps, type ManualOrderInput } from '../pipeline/manual.js';
+import { parseQty } from '../money.js';
 
 export class ValidationError extends Error {}
 
@@ -67,8 +69,8 @@ export async function doCreateAgent(
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   if (!name) throw new ValidationError('name is required');
   const strategy = input.strategy ?? 'sma';
-  if (strategy !== 'sma' && strategy !== 'hold') {
-    throw new ValidationError('strategy must be "sma" or "hold"');
+  if (strategy !== 'sma' && strategy !== 'hold' && strategy !== 'manual') {
+    throw new ValidationError('strategy must be "sma", "hold" or "manual"');
   }
 
   return inTransaction(async (tx) => {
@@ -392,4 +394,51 @@ export async function doRemoveSymbol(
     const view = await controlPanelView(tx);
     return { ...view, stillHeld };
   });
+}
+
+/**
+ * Place an order the owner chose by hand, for a "My own picks" agent.
+ *
+ * Amounts and quantities arrive as exact decimal strings and are parsed here;
+ * nothing about a hand order ever passes through a float.
+ */
+export async function doPlaceOrder(
+  input: { agentId: unknown; side: unknown; symbol: unknown; amount?: unknown; qty?: unknown; note?: unknown; key?: unknown },
+  actor: string,
+  deps: ManualDeps = { priceSymbol: (symbol) => priceSymbol(symbol) },
+): Promise<ControlPanelView> {
+  const agentId = checkAgentId(input.agentId);
+  if (typeof input.symbol !== 'string') throw new ValidationError('a share code is required');
+  if (input.side !== 'buy' && input.side !== 'sell') throw new ValidationError('side must be "buy" or "sell"');
+  const note = typeof input.note === 'string' ? input.note : undefined;
+  const key = typeof input.key === 'string' && /^[0-9a-f-]{36}$/i.test(input.key) ? input.key : undefined;
+
+  let order: ManualOrderInput;
+  if (input.side === 'buy') {
+    order = { agentId, side: 'buy', symbol: input.symbol, amountMinor: checkAmount(input.amount), ...(note ? { note } : {}), ...(key ? { key } : {}) };
+  } else {
+    let qty: bigint | 'all';
+    if (input.qty === 'all') qty = 'all';
+    else if (typeof input.qty === 'string' && /^\d{1,9}(\.\d{1,8})?$/.test(input.qty.trim())) qty = parseQty(input.qty.trim());
+    else throw new ValidationError('how many shares to sell must be a number like 3 or 0.5, or "all"');
+    order = { agentId, side: 'sell', symbol: input.symbol, qty, ...(note ? { note } : {}), ...(key ? { key } : {}) };
+  }
+
+  let broker;
+  try {
+    broker = tradingBroker();
+  } catch (error) {
+    throw new ValidationError(error instanceof Error ? error.message : String(error));
+  }
+
+  let result;
+  try {
+    result = await placeManualOrder(broker, order, actor, deps);
+  } catch (error) {
+    if (error instanceof ManualOrderRefused) throw new ValidationError(error.message);
+    throw error;
+  }
+
+  const view = await inTransaction((tx) => controlPanelView(tx));
+  return { ...view, notice: result.summary };
 }

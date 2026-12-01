@@ -4,6 +4,7 @@ import { dirOf, formatDay, formatGBP, formatPctArrow, formatPp, formatQtyShort, 
 import { bench, benchLabel, benchShort, benchSymbol } from '../../lib/benchmark';
 import {
   isHold,
+  isManual,
   JUDGE_AFTER_DAYS,
   leadSummary,
   readinessChecks,
@@ -120,7 +121,7 @@ export function Banner({ state, busy, onCheck, onHistory }: { state: IntegritySt
 export function Coach({ view, readiness, next }: { view: ControlPanelView; readiness: Readiness | null; next: NextStep }) {
   const live = view.agents.filter((a) => a.status !== 'killed');
   const funded = BigInt(view.unallocatedMinor) + BigInt(view.allocatedMinor) > 0n;
-  const setUp = live.some((a) => BigInt(a.allocatedMinor) > 0n && a.universe.length > 0);
+  const setUp = live.some((a) => BigInt(a.allocatedMinor) > 0n && (a.universe.length > 0 || isManual(a)));
   const days = readiness?.tradingDays ?? 0;
   const target = readiness?.minTradingDays ?? JUDGE_AFTER_DAYS;
   const stage = !funded ? 0 : !setUp ? 1 : days < target ? 2 : 3;
@@ -405,6 +406,9 @@ function Calendar({ series }: { series: PerformanceSeries }) {
 
 interface AgentActions {
   onLimits: () => void;
+  /** Hand trades, for a "My own picks" agent. */
+  onBuy: () => void;
+  onSell: (symbol: string) => void;
   onCapital: () => void;
   onUniverse: () => void;
   onHalt: () => void;
@@ -487,7 +491,9 @@ export function AgentPanel({ agent, color, series, busy, first, ...act }: { agen
             {agent.status === 'halted'
               ? 'Halted, so it cannot trade today. What it holds still moves with the market.'
               : cap === null
-                ? isHold(agent)
+                ? isManual(agent)
+                  ? 'None, on purpose: a cap stops a rule from trading, and here every order is yours.'
+                  : isHold(agent)
                   ? 'None, on purpose: it makes no decisions for a cap to stop.'
                   : 'Nothing stops it after a bad day. Set one with Limits.'
                 : `The black tick is the cap: ${agent.dailyLossCapPct}% of the day's opening value, shown here against its allocation.`}
@@ -526,6 +532,7 @@ export function AgentPanel({ agent, color, series, busy, first, ...act }: { agen
               <th>Cost</th>
               <th>Value</th>
               <th>Gain</th>
+              {isManual(agent) && <th aria-label="Sell" />}
             </tr>
           </thead>
           <tbody>
@@ -542,6 +549,13 @@ export function AgentPanel({ agent, color, series, busy, first, ...act }: { agen
                   <td>{formatGBP(h.costBasisMinor)}</td>
                   <td>{h.marketValueMinor === null ? <span className="unk">—</span> : formatGBP(h.marketValueMinor)}</td>
                   <td className={gain === null ? 'unk' : signOf(gain)}>{formatSigned(gain)}</td>
+                  {isManual(agent) && (
+                    <td>
+                      <button className="btn v-xs" onClick={() => act.onSell(h.symbol)} disabled={busy || agent.status !== 'running'} title={agent.status === 'running' ? undefined : 'Resume it to sell by hand'}>
+                        Sell…
+                      </button>
+                    </td>
+                  )}
                 </tr>
               );
             })}
@@ -551,6 +565,7 @@ export function AgentPanel({ agent, color, series, busy, first, ...act }: { agen
               <td />
               <td>{formatGBP(agent.cashMinor)}</td>
               <td />
+              {isManual(agent) && <td />}
             </tr>
           </tbody>
         </table>
@@ -564,14 +579,21 @@ export function AgentPanel({ agent, color, series, busy, first, ...act }: { agen
       )}
 
       <div className="chip-row">
-        {agent.universe.length === 0 ? <span className="why">No share list: it cannot open anything.</span> : agent.universe.map((s) => <span key={s} className="mini-chip">{s}</span>)}
+        {isManual(agent) ? (
+          <span className="why">You place every order for this one. It does nothing on its own.</span>
+        ) : agent.universe.length === 0 ? <span className="why">No share list: it cannot open anything.</span> : agent.universe.map((s) => <span key={s} className="mini-chip">{s}</span>)}
       </div>
 
       <div className="a-actions">
         <button className="btn v-sm" onClick={act.onCapital} disabled={busy || agent.status === 'killing'}>
           Capital
         </button>
-        {!isHold(agent) && (
+        {isManual(agent) && (
+          <button className="btn v-sm v-primary" onClick={act.onBuy} disabled={busy || agent.status !== 'running'} title={agent.status === 'running' ? undefined : 'Start it first'}>
+            Buy…
+          </button>
+        )}
+        {!isHold(agent) && !isManual(agent) && (
           <button className="btn v-sm" onClick={act.onUniverse} disabled={busy}>
             Universe
           </button>

@@ -4,7 +4,7 @@ import { benchmarkSymbol } from './snapshots.js';
 import { addToUniverse } from './universe.js';
 
 /** Which rule an agent runs. See `src/agents/`. */
-export type StrategyKind = 'sma' | 'hold';
+export type StrategyKind = 'sma' | 'hold' | 'manual';
 
 export interface CreateAgentInput {
   id: string;
@@ -30,6 +30,15 @@ export async function createAgent(tx: Sql, input: CreateAgentInput): Promise<voi
     await tx.query(
       `insert into ledger.agents (id, name, status, strategy, max_order_pct, daily_loss_cap_pct)
        values ($1, $2, 'idle', 'hold', 100, null)`,
+      [input.id, input.name],
+    );
+  } else if (strategy === 'manual') {
+    // The owner places every order. No daily loss cap, because the cap is a
+    // rule stopping itself and there is no rule here; one order may be the
+    // whole slice, because the owner is the one sizing it.
+    await tx.query(
+      `insert into ledger.agents (id, name, status, strategy, max_order_pct, daily_loss_cap_pct)
+       values ($1, $2, 'idle', 'manual', 100, null)`,
       [input.id, input.name],
     );
   } else {

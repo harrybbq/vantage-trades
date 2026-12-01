@@ -8,6 +8,7 @@ import {
   GlobalHaltDialog,
   KillDialog,
   LimitsDialog,
+  TradeDialog,
   UniverseDialog,
 } from './components/dialogs';
 import { SignIn } from './components/SignIn';
@@ -22,6 +23,7 @@ type Dialog =
   | { kind: 'capital'; agent: AgentView }
   | { kind: 'universe'; agent: AgentView }
   | { kind: 'limits'; agent: AgentView }
+  | { kind: 'trade'; agent: AgentView; side: 'buy' | 'sell'; symbol?: string }
   | { kind: 'kill'; agent: AgentView }
   | { kind: 'globalHalt' }
   | { kind: 'addAgent' }
@@ -348,6 +350,8 @@ function ControlPanel() {
               onCapital={() => setDialog({ kind: 'capital', agent })}
               onUniverse={() => setDialog({ kind: 'universe', agent })}
               onLimits={() => setDialog({ kind: 'limits', agent })}
+              onBuy={() => setDialog({ kind: 'trade', agent, side: 'buy' })}
+              onSell={(symbol) => setDialog({ kind: 'trade', agent, side: 'sell', symbol })}
               onHalt={() => void run(() => api.halt(agent.id, 'halted from the control panel'))}
               onStart={() => void run(() => api.start(agent.id))}
               onKill={() => setDialog({ kind: 'kill', agent })}
@@ -403,6 +407,15 @@ function ControlPanel() {
       )}
       {dialog?.kind === 'limits' && (
         <LimitsDialog agent={dialog.agent} onClose={() => setDialog(null)} onDone={applyView} onError={setError} />
+      )}
+      {dialog?.kind === 'trade' && (
+        <TradeDialog
+          agent={view.agents.find((a) => a.id === dialog.agent.id) ?? dialog.agent}
+          side={dialog.side}
+          {...(dialog.symbol ? { symbol: dialog.symbol } : {})}
+          onClose={() => setDialog(null)}
+          onDone={applyView}
+        />
       )}
       {dialog?.kind === 'universe' && (
         <UniverseDialog

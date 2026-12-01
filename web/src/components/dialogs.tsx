@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import type { AgentView, KillPreview } from '../lib/api';
 import * as api from '../lib/api';
 import { formatGBP, formatQtyShort } from '../lib/format';
-import { capitalAdvice, limitsAdvice } from '../lib/guidance';
+import { buyAdvice, capitalAdvice, isManual, limitsAdvice, sellAdvice } from '../lib/guidance';
 import { bench, benchLabel, benchSymbol } from '../lib/benchmark';
 import { Modal } from './Modal';
 
@@ -514,12 +514,12 @@ export function GlobalHaltDialog({
    ------------------------------------------------------------------------- */
 
 export function AddAgentDialog({ onClose, onDone, onError }: Common) {
-  const [kind, setKind] = useState<'hold' | 'sma'>('hold');
+  const [kind, setKind] = useState<'hold' | 'sma' | 'manual'>('hold');
   const [name, setName] = useState('');
   const [id, setId] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const shownName = name.trim() || (kind === 'hold' ? benchLabel() : '');
+  const shownName = name.trim() || (kind === 'hold' ? benchLabel() : kind === 'manual' ? 'My own picks' : '');
   const suggestion = shownName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -572,6 +572,15 @@ export function AddAgentDialog({ onClose, onDone, onError }: Common) {
             machinery with a small amount.
           </span>
         </label>
+        <label>
+          <input type="radio" name="kind" checked={kind === 'manual'} onChange={() => setKind('manual')} />
+          <span>
+            <b>My own picks</b>
+            Does nothing on its own. You choose what it buys and sells, one order at a time, and it
+            is measured against {bench()} like any other agent. This is how to find out whether
+            picking shares yourself beats simply holding the fund, without risking anything.
+          </span>
+        </label>
       </fieldset>
       <label className="field">
         <span className="label">Name</span>
@@ -579,7 +588,7 @@ export function AddAgentDialog({ onClose, onDone, onError }: Common) {
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={kind === 'hold' ? benchLabel() : 'Momentum'}
+          placeholder={kind === 'hold' ? benchLabel() : kind === 'manual' ? 'My own picks' : 'Momentum'}
           autoComplete="off"
         />
       </label>
@@ -598,6 +607,7 @@ export function AddAgentDialog({ onClose, onDone, onError }: Common) {
         It starts <strong>idle</strong> with no capital, so it places nothing until you give it some
         and start it.
         {kind === 'sma' ? ' It also needs a list of shares it may trade.' : ''}
+        {kind === 'manual' ? ' Once started, its card has a Buy button.' : ''}
       </p>
     </Modal>
   );
@@ -645,7 +655,7 @@ export function LimitsDialog({ agent, onClose, onDone, onError }: Common & { age
         </>
       }
     >
-      <label className="limit-row">
+      <label className="limit-row" hidden={isManual(agent)}>
         <input type="checkbox" checked={capOn} onChange={(e) => setCapOn(e.target.checked)} />
         <span>Stop trading for the day after a loss of</span>
         <input
@@ -678,6 +688,145 @@ export function LimitsDialog({ agent, onClose, onDone, onError }: Common & { age
       <p className="hint">
         Changes apply from its next run and are recorded in Activity. These limits live in this
         app; before real money, the same limits must also be set at the broker.
+      </p>
+    </Modal>
+  );
+}
+
+/* -------------------------------------------------------------------------
+   A hand trade
+
+   Only for an agent of the "My own picks" kind; the server refuses it for any
+   agent that follows a rule. The dialog explains size and cost at the moment
+   of choice and has no opinion on the share itself.
+   ------------------------------------------------------------------------- */
+
+export function TradeDialog({
+  agent,
+  side,
+  symbol: fixedSymbol,
+  onClose,
+  onDone,
+}: Omit<Common, 'onError'> & { agent: AgentView; side: 'buy' | 'sell'; symbol?: string }) {
+  const [symbol, setSymbol] = useState(fixedSymbol ?? '');
+  const [amount, setAmount] = useState('');
+  const [all, setAll] = useState(true);
+  const [qty, setQty] = useState('');
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [refused, setRefused] = useState<string | null>(null);
+  // One key per dialog: a double press, or a retry after a timeout, is the
+  // same order to the server.
+  const [key, setKey] = useState(() => crypto.randomUUID());
+
+  const code = symbol.trim().toUpperCase();
+  const holding = agent.holdings.find((h) => h.symbol === code);
+  const advice = side === 'buy' ? buyAdvice(agent, code, amount) : sellAdvice(agent, code, all ? 'all' : qty.trim());
+
+  const place = async () => {
+    setBusy(true);
+    setRefused(null);
+    try {
+      const order =
+        side === 'buy'
+          ? ({ side: 'buy', symbol: code, amount: amount.trim() } as const)
+          : ({ side: 'sell', symbol: code, qty: all ? 'all' : qty.trim() } as const);
+      onDone(await api.placeOrder(agent.id, order, note.trim(), key));
+      onClose();
+    } catch (error) {
+      const message = error instanceof Error ? error.message : 'could not place the order';
+      // The server answered and said no, so nothing was placed and the next
+      // attempt is a new order. With no answer (a timeout) the key is kept,
+      // so trying again cannot place it twice.
+      const answered = error instanceof api.ApiError && error.status >= 400 && error.status < 500;
+      if (answered) setKey(crypto.randomUUID());
+      setRefused(answered ? message : `${message} Nothing has been placed twice: pressing the button again repeats this same order, not a second one.`);
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      kicker={side === 'buy' ? 'Buy' : 'Sell'}
+      title={side === 'buy' ? `Buy for ${agent.name}` : `Sell ${code} from ${agent.name}`}
+      onClose={onClose}
+      footer={
+        <>
+          <button onClick={onClose} disabled={busy}>
+            Cancel
+          </button>
+          <button className="btn-primary" onClick={() => void place()} disabled={busy || advice.level === 'stop'}>
+            {busy ? 'Placing…' : side === 'buy' ? 'Place paper buy' : 'Place paper sell'}
+          </button>
+        </>
+      }
+    >
+      {side === 'buy' ? (
+        <>
+          <label className="field">
+            <span className="label">Share code (London)</span>
+            <input
+              type="text"
+              value={symbol}
+              onChange={(e) => setSymbol(e.target.value)}
+              placeholder="A few letters"
+              autoComplete="off"
+              autoCapitalize="characters"
+              spellCheck={false}
+              maxLength={12}
+            />
+          </label>
+          <label className="field">
+            <span className="label">Amount to spend, £ (it has {formatGBP(agent.cashMinor)} in cash)</span>
+            <input type="text" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="50.00" autoComplete="off" />
+          </label>
+        </>
+      ) : (
+        <fieldset className="kind-choice">
+          <legend className="label">How much</legend>
+          <label>
+            <input type="radio" name="howmuch" checked={all} onChange={() => setAll(true)} />
+            <span>
+              <b>All of it</b>
+              {holding ? `${formatQtyShort(holding.qty)} shares` : 'Everything it holds'}
+            </span>
+          </label>
+          <label>
+            <input type="radio" name="howmuch" checked={!all} onChange={() => setAll(false)} />
+            <span>
+              <b>Some of it</b>
+              <input
+                type="text"
+                inputMode="decimal"
+                value={qty}
+                onChange={(e) => setQty(e.target.value)}
+                onFocus={() => setAll(false)}
+                placeholder="Number of shares"
+                aria-label="Number of shares to sell"
+                autoComplete="off"
+              />
+            </span>
+          </label>
+        </fieldset>
+      )}
+      <label className="field">
+        <span className="label">Why? (optional, for you to read later)</span>
+        <input type="text" value={note} onChange={(e) => setNote(e.target.value)} maxLength={280} placeholder="Your reason, in your own words" autoComplete="off" />
+      </label>
+      <div className={`advice advice-${advice.level}`} role="status">
+        <b>{advice.title}</b>
+        {advice.detail}
+      </div>
+      {refused && (
+        <div className="advice advice-stop" role="alert">
+          <b>Not placed.</b>
+          {refused}
+        </div>
+      )}
+      <p className="hint">
+        This is a paper order: no real money moves. Writing down why you traded is the only way to
+        tell later whether a good result was judgement or luck. This panel will never suggest what
+        to buy.
       </p>
     </Modal>
   );

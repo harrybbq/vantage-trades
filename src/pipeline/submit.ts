@@ -35,6 +35,8 @@ export interface SubmitOrderInput {
    * reject a reuse, so a retry after a timeout cannot double up.
    */
   idempotencyKey: string;
+  /** The owner's reason for a hand order. */
+  note?: string;
 }
 
 export interface SubmitResult {
@@ -56,6 +58,7 @@ export async function submitOrder(
       qty: input.qty,
       ...(input.limitPriceMinor !== undefined ? { limitPriceMinor: input.limitPriceMinor } : {}),
       idempotencyKey: input.idempotencyKey,
+      ...(input.note !== undefined ? { note: input.note } : {}),
     }),
   );
 

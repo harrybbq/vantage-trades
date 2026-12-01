@@ -199,6 +199,8 @@ export async function handle(request: ApiRequest): Promise<ApiResponse> {
         return json(200, await actions.doRecordDeposit(body as never, actor));
       case 'recordWithdrawal':
         return json(200, await actions.doRecordWithdrawal(body as never, actor));
+      case 'placeOrder':
+        return json(200, await actions.doPlaceOrder(body as never, actor));
       case 'setLimits':
         return json(200, await actions.doSetLimits(body as never, actor));
       case 'testAlert':

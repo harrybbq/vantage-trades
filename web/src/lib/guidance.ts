@@ -13,6 +13,11 @@ import type { AgentView, ControlPanelView, PerformancePoint, Readiness } from '.
 import { bench, benchLabel } from './benchmark';
 
 export const JUDGE_AFTER_DAYS = 60;
+/** What the paper broker charges per order. Mirrors DEFAULT_COSTS on the server. */
+export const COMMISSION_MINOR = 100n;
+const COMMISSION_TEXT = '£1';
+/** The smallest hand purchase the server accepts. */
+export const MIN_BUY_MINOR = 500n;
 export const MIN_CHART_DAYS = 8;
 /** Soft ceiling on one untested agent's share of the fund. */
 export const SOFT_SHARE_PCT = 25;
@@ -72,6 +77,8 @@ export interface Verdict {
 }
 
 export const isHold = (agent: AgentView) => agent.strategy === 'hold';
+/** The owner places every order; there is no rule. */
+export const isManual = (agent: AgentView) => agent.strategy === 'manual';
 
 export function verdictFor(agent: AgentView, points: readonly PerformancePoint[]): Verdict {
   if (agent.status === 'killing') {
@@ -106,6 +113,13 @@ export function verdictFor(agent: AgentView, points: readonly PerformancePoint[]
     if (BigInt(agent.allocatedMinor) <= 0n) {
       return { tone: 'ready', title: 'Needs capital', body: 'Give it some capital from the pool. It cannot buy anything until it has a budget.' };
     }
+    if (isManual(agent)) {
+      return {
+        tone: 'ready',
+        title: 'Ready to start',
+        body: `It has capital. Start it, then use Buy whenever you have decided on something. It is measured against the same money in ${bench()} from the day it gets capital, so cash left waiting counts too. Nothing real is at risk.`,
+      };
+    }
     if (agent.universe.length === 0) {
       return { tone: 'ready', title: 'Needs a share list', body: 'Choose which shares it may trade. With an empty list it cannot open anything.' };
     }
@@ -119,6 +133,13 @@ export function verdictFor(agent: AgentView, points: readonly PerformancePoint[]
   }
 
   const lead = leadSummary(points);
+  if (isManual(agent) && agent.holdings.length === 0 && !lead) {
+    return {
+      tone: 'ready',
+      title: 'Waiting for your first order',
+      body: `Use Buy when you have decided on something; there is no hurry. Every order costs ${COMMISSION_TEXT} commission, so a few larger purchases cost less than many small ones.`,
+    };
+  }
   if (!lead) {
     return { tone: 'wait', title: 'Too early to judge: leave it running', body: `It has no record yet to compare with ${bench()}. The first point appears after the nightly check.` };
   }
@@ -229,10 +250,17 @@ export function nextStep(view: ControlPanelView, integrity: IntegrityState): Nex
   }
   const broke = live.find((a) => a.status === 'idle' && BigInt(a.allocatedMinor) <= 0n);
   if (broke) return { title: `Give ${broke.name} some capital`, why: 'It cannot buy anything without a budget. Use Capital on its card; the dialog suggests a sensible size.' };
-  const listless = live.find((a) => a.universe.length === 0);
+  const listless = live.find((a) => a.universe.length === 0 && !isManual(a));
   if (listless) return { title: `Choose what ${listless.name} may trade`, why: 'With an empty share list it cannot open anything. Use Universe on its card.' };
   const ready = live.find((a) => a.status === 'idle');
-  if (ready) return { title: `Start ${ready.name}`, why: 'It has capital and a share list. Starting begins its paper record, and nothing real is at risk.' };
+  if (ready) {
+    return {
+      title: `Start ${ready.name}`,
+      why: isManual(ready)
+        ? 'It has capital. Once started, its Buy button works. Nothing real is at risk.'
+        : 'It has capital and a share list. Starting begins its paper record, and nothing real is at risk.',
+    };
+  }
   // After setup: while the owner is still adding money and agents, there is
   // nothing for a check to confirm, and "get a check" would bury the step
   // they actually need.
@@ -247,8 +275,18 @@ export function nextStep(view: ControlPanelView, integrity: IntegrityState): Nex
       steps: ['Install the free ntfy app on your phone and subscribe to a long, random topic name.', 'Put that name in Netlify as ALERT_NTFY_TOPIC and redeploy.', 'Press "Send a test alert" at the bottom of this page.'],
     };
   }
+  const waiting = live.find((a) => isManual(a) && a.status === 'running' && a.holdings.length === 0 && BigInt(a.realisedMinor) === 0n && BigInt(a.feesMinor) === 0n);
+  if (waiting) {
+    // Not urgent, and never a nudge towards a particular share.
+    return {
+      title: `${waiting.name} is ready when you are`,
+      why: `It is running with ${poundsText(BigInt(waiting.cashMinor))} in cash and has not traded. Press Buy on its card when you have decided on something. There is no hurry: it is compared with ${bench()} either way.`,
+    };
+  }
   return { title: 'Nothing needs you today', why: 'Checking once a day is plenty. Agents only act a few times a day, and more watching tends to mean more meddling.' };
 }
+
+const poundsText = (minor: bigint) => `£${(Number(minor) / 100).toFixed(2)}`;
 
 /* ---------- Capital advice ---------- */
 
@@ -335,6 +373,9 @@ export function limitsAdvice(agent: AgentView, capText: string | null, orderText
   const orderLine = `No single purchase can be bigger than ${gbp(pounds(orderText))}.`;
 
   if (capText === null) {
+    if (isManual(agent)) {
+      return { level: 'ok', title: 'No daily loss cap, which is right for this agent.', detail: `A cap stops a rule from trading after a bad day. Here every order is yours, so there is nothing for it to stop. ${orderLine}` };
+    }
     return isHold(agent)
       ? { level: 'ok', title: 'No daily loss cap, which is right for this agent.', detail: `It makes no decisions for a cap to stop. ${orderLine}` }
       : { level: 'warn', title: 'With no cap, nothing stops it after a bad day.', detail: `The real-money checklist asks for a cap on every agent that trades. ${orderLine}` };
@@ -360,4 +401,77 @@ export function readinessChecks(r: Readiness, leads: (LeadSummary | null)[]): Ch
     { ok: r.killTested, label: 'Kill tried on paper, with an agent holding shares', hint: 'So the first real Kill is not the first Kill.', progress: r.killTested ? 'done' : 'not yet' },
     { ok: r.agentsActive > 0 && r.agentsWithLimits === r.agentsActive, label: 'A daily loss cap set on every agent that trades', hint: 'So a bad day ends with the agent stopping itself. An agent that only holds the index fund needs none.', progress: `${r.agentsWithLimits} / ${r.agentsActive}` },
   ];
+}
+
+/* ---------- Hand trades ---------- */
+
+const QTY_SCALE = 100_000_000n;
+
+/** "4.5" → 450000000 (eight decimal places), or null. No floats. */
+export function parseShares(text: string): bigint | null {
+  const m = /^\s*(\d{1,9})(?:\.(\d{1,8}))?\s*$/.exec(text);
+  if (!m) return null;
+  return BigInt(m[1]!) * QTY_SCALE + BigInt((m[2] ?? '').padEnd(8, '0') || '0');
+}
+
+/**
+ * What to say beside a purchase the owner is about to make by hand.
+ *
+ * About size and cost only. Which share, and whether it is a good idea, is
+ * the one thing this must never have an opinion on.
+ */
+export function buyAdvice(agent: AgentView, symbol: string, amountText: string): CapitalAdvice {
+  const cash = BigInt(agent.cashMinor);
+  const amount = parsePence(amountText);
+  if (!/^[A-Za-z0-9.]{1,12}$/.test(symbol.trim())) {
+    return { level: 'stop', title: 'Enter the share’s London stock-market code.', detail: 'A few letters, like the code shown beside the company’s name on any share-price site. Only shares priced in pounds or pence can be traded here.' };
+  }
+  if (amount === null || amount <= 0n) return { level: 'stop', title: 'Enter how much to spend, like 50 or 50.00.', detail: `It has ${poundsText(cash)} in cash.` };
+  if (amount < MIN_BUY_MINOR) return { level: 'stop', title: `The smallest purchase is ${poundsText(MIN_BUY_MINOR)}.`, detail: 'Below that it is mostly commission.' };
+  if (amount > cash) return { level: 'stop', title: `It only has ${poundsText(cash)} in cash.`, detail: 'Give it more capital with Capital, or sell something first.' };
+
+  const worth = agent.equityMinor === null ? cash + agent.holdings.reduce((s, h) => s + BigInt(h.costBasisMinor), 0n) : BigInt(agent.equityMinor);
+  const maxOrder = (worth * BigInt(Math.round(agent.maxOrderPct * 100))) / 10000n;
+  if (amount > maxOrder) return { level: 'stop', title: `Its largest single order is ${poundsText(maxOrder)}.`, detail: 'Change that with Limits if you mean to.' };
+
+  // Commission as a share of the purchase, in hundredths of a percent.
+  const costBp = Number((COMMISSION_MINOR * 10000n) / amount);
+  const costPct = (costBp / 100).toFixed(1);
+  const roundTrip = ((costBp * 2) / 100).toFixed(1);
+  const how = 'Paper orders fill at the latest closing price, a little worse for the spread, so the exact number of shares appears once it is done.';
+  if (costBp >= 200) {
+    return {
+      level: 'warn',
+      title: `${COMMISSION_TEXT} of this is commission: ${costPct}% gone before the share moves.`,
+      detail: `Selling later costs another ${COMMISSION_TEXT}, so it must rise about ${roundTrip}% just to get back to level. Fewer, larger purchases lose less this way. You can still go ahead. ${how}`,
+    };
+  }
+  return {
+    level: 'ok',
+    title: `${COMMISSION_TEXT} of this is commission (${costPct}%).`,
+    detail: `Selling later costs another ${COMMISSION_TEXT}. That leaves ${poundsText(cash - amount)} in cash. ${how}`,
+  };
+}
+
+export function sellAdvice(agent: AgentView, symbol: string, qtyText: string | 'all'): CapitalAdvice {
+  const holding = agent.holdings.find((h) => h.symbol === symbol);
+  const held = holding ? parseShares(holding.qty) : null;
+  if (!holding || held === null || held <= 0n) return { level: 'stop', title: `It holds no ${symbol}.`, detail: '' };
+  const qty = qtyText === 'all' ? held : parseShares(qtyText);
+  if (qty === null || qty <= 0n) return { level: 'stop', title: 'Enter how many shares to sell, like 2 or 0.5.', detail: '' };
+  if (qty > held) return { level: 'stop', title: `It only holds ${holding.qty.replace(/\.?0+$/, '')} ${symbol}.`, detail: '' };
+
+  const cost = (BigInt(holding.costBasisMinor) * qty) / held;
+  if (holding.marketValueMinor === null) {
+    return { level: 'warn', title: 'There is no current price for this share.', detail: 'The order may be refused until one arrives. Prices are fetched each weekday morning and evening.' };
+  }
+  const value = (BigInt(holding.marketValueMinor) * qty) / held;
+  const back = value - COMMISSION_MINOR;
+  const gain = back - cost;
+  const word = gain >= 0n ? 'gain' : 'loss';
+  return {
+    level: 'ok',
+    title: `About ${poundsText(back > 0n ? back : 0n)} comes back as cash, after ${COMMISSION_TEXT} commission.`,
+    detail: `That locks in a ${word} of about ${poundsText(gain >= 0n ? gain : -gain)} against what these shares cost. Once sold it is final; the cash stays with this agent until you spend it or take it back with Capital.`,
+  };
 }

@@ -375,5 +375,14 @@ single-JSON-state design, deliberately.
   agent (buys the benchmark, keeps it); trading agents get small slices and
   must beat it after costs. At this size, costs dominate any active agent:
   say so wherever a small agent's results are shown or discussed.
+- **Decided:** the owner's own trades get their own agent, kind `manual`
+  ("My own picks" on screen). It has no rule and the scheduled run never
+  touches it; the owner places each order from its card (`placeOrder`,
+  `src/pipeline/manual.ts`). Buys are by amount in pounds, sells by quantity,
+  both through the same submit path as any agent's order. Hand orders are
+  refused for an agent that follows a rule, so a rule's record is never
+  mixed with the owner's judgement. This makes the comparison three-way:
+  index fund, rules, and the owner. The dialog guides size and cost only;
+  it must never propose a share, and its example text must not name one.
 - What "start" does to an agent that was killed — fresh cost basis, or
   resumed history for its P/L-since-start figure.

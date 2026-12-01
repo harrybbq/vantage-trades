@@ -23,6 +23,8 @@ export interface CreateOrderInput {
   limitPriceMinor?: Minor;
   /** Stable across retries of the same intent. Unique forever. */
   idempotencyKey: string;
+  /** The owner's reason for a hand order, in their words. */
+  note?: string;
 }
 
 export class AgentNotRunningError extends Error {}
@@ -35,8 +37,8 @@ export async function createOrder(tx: Sql, input: CreateOrderInput): Promise<str
   try {
     const result = await tx.query<{ id: string }>(
       `insert into ledger.orders
-         (agent_id, symbol, side, qty, limit_price_minor, idempotency_key, status)
-       values ($1, $2, $3, $4, $5, $6, 'pending')
+         (agent_id, symbol, side, qty, limit_price_minor, idempotency_key, status, note)
+       values ($1, $2, $3, $4, $5, $6, 'pending', $7)
        returning id`,
       [
         input.agentId,
@@ -45,6 +47,7 @@ export async function createOrder(tx: Sql, input: CreateOrderInput): Promise<str
         qty,
         input.limitPriceMinor?.toString() ?? null,
         input.idempotencyKey,
+        input.note ?? null,
       ],
     );
     const id = result.rows[0]?.id;

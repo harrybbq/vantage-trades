@@ -33,7 +33,7 @@ export interface AgentView {
   dailyLossCapPct: number | null;
   startedAt: string | null;
   createdAt: string;
-  /** `sma`, or `hold` (buys the benchmark and keeps it). */
+  /** `sma`, `hold` (buys the benchmark and keeps it), or `manual` (the owner places every order). */
   strategy: string;
   /** Today's gain or loss with money given or taken back removed. */
   todayMinor: string | null;
@@ -233,11 +233,24 @@ export const fetchActivity = () => post<{ items: ActivityItem[] }>({ action: 'ac
  */
 export const reconcileNow = () => post<ControlPanelView>({ action: 'reconcileNow' });
 
-export const createAgent = (id: string, name: string, strategy: 'sma' | 'hold' = 'sma') =>
+export const createAgent = (id: string, name: string, strategy: 'sma' | 'hold' | 'manual' = 'sma') =>
   post<ControlPanelView>({ action: 'createAgent', id, name, strategy });
 
 export const setLimits = (agentId: string, dailyLossCapPct: string | null, maxOrderPct: string) =>
   post<ControlPanelView>({ action: 'setLimits', agentId, dailyLossCapPct, maxOrderPct });
+
+/**
+ * A hand order, for a "My own picks" agent only.
+ *
+ * `key` is one per dialog, made in the browser. A second press, or a retry
+ * after a timeout, carries the same key and is the same order to the server.
+ */
+export const placeOrder = (
+  agentId: string,
+  order: { side: 'buy'; symbol: string; amount: string } | { side: 'sell'; symbol: string; qty: string },
+  note: string,
+  key: string,
+) => post<ControlPanelView>({ action: 'placeOrder', agentId, ...order, note, key });
 
 export const testAlert = () => post<ControlPanelView>({ action: 'testAlert' });
 
