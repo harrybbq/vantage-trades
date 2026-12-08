@@ -663,7 +663,9 @@ button:disabled { opacity: 0.45; cursor: not-allowed; }
 
 label.field { display: flex; flex-direction: column; gap: 5px; }
 input[type='text'],
-input[type='number'] {
+input[type='number'],
+input[type='email'],
+input[type='password'] {
   font-family: var(--mono);
   font-size: var(--text-sm);
   padding: 9px 11px;
@@ -989,8 +991,19 @@ html[data-theme='light'] {
 
 /* ---- Sign in with your Vantage account ---- */
 .signin-providers { display: grid; gap: var(--space-2); }
-.btn-provider { width: 100%; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border); background: var(--bg-raised); color: var(--text); font: 600 var(--text-sm) var(--body); cursor: pointer; }
-.btn-provider:hover:not(:disabled) { border-color: var(--text-muted); }
+.btn-provider { width: 100%; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 10px 14px; border-radius: var(--radius-md); border: 1px solid var(--border); font: 600 var(--text-sm) var(--body); cursor: pointer; }
+.btn-provider svg { flex: none; }
+/* Google: its four-colour G on a white button, in both themes. */
+.btn-google { background: #fff; color: #1f1f1f; border-color: #dadce0; }
+.btn-google:hover:not(:disabled) { background: #f8f9fa; border-color: #c6c8cc; }
+/* Apple: black on a light page, white on a dark one; both are in Apple's guidelines. */
+.btn-apple { background: #000; color: #fff; border-color: #000; }
+.btn-apple:hover:not(:disabled) { background: #1d1d1f; }
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .btn-apple { background: #fff; color: #000; border-color: #fff; }
+  :root:not([data-theme="light"]) .btn-apple:hover:not(:disabled) { background: #f2f2f2; }
+}
+:root[data-theme="dark"] .btn-apple { background: #fff; color: #000; border-color: #fff; }
 .btn-provider:disabled { opacity: .6; cursor: default; }
 .signin-or { display: flex; align-items: center; gap: var(--space-3); color: var(--text-muted); font-size: var(--text-xs); text-transform: uppercase; letter-spacing: .08em; }
 .signin-or::before, .signin-or::after { content: ''; flex: 1; height: 1px; background: var(--border); }

@@ -68,15 +68,14 @@ As of 8 Dec 2026, valued at the 7 Dec close:
   Figures run one trading day behind, and the summary says which close.
 - **Identity:** Vantage's family — cream tile, phthalo green, a block at top
   right — with a tick V and a teal block for Trades.
-- **Sign-in:** with the Vantage account, by Google, Apple, or email and
-  password.
+- **Sign-in:** with the Vantage account, by Google or Apple (with their own
+  logos, as on Vantage's sign-in) or email and password. Trades' address is
+  in Supabase's allowed redirect URLs (added by the owner, 8 Dec).
 
 ## Next steps
 
 From the owner's own requests, `CLAUDE.md` and `docs/KNOWN-GAPS.md`:
 
-- Add Trades' address to Supabase's allowed redirect URLs so Google and Apple
-  sign-in return to Trades (`docs/DEPLOY.md`).
 - Leave the run to 60 trading days; add capital only as an agent earns it.
 - Optional: place a first My own picks trade; create the AI research agent
   once `FIRECRAWL_API_KEY` and `ANTHROPIC_API_KEY` are in Netlify; set up
@@ -114,6 +113,7 @@ From the owner's own requests, `CLAUDE.md` and `docs/KNOWN-GAPS.md`:
 
 | Date | Change |
 |---|---|
+| 8 Dec | Google and Apple logos on the sign-in buttons, matching Vantage |
 | 8 Dec | Sign in with Google or Apple, on the Vantage account |
 | 8 Dec | New identity: tick V with a teal block |
 | 8 Dec | Gain or loss as bars, day by day or week by week |
