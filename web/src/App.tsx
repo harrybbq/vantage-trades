@@ -347,6 +347,7 @@ function ControlPanel() {
               series={seriesById.get(agent.id)}
               busy={busy}
               first={i === 0}
+              research={view.research}
               onCapital={() => setDialog({ kind: 'capital', agent })}
               onUniverse={() => setDialog({ kind: 'universe', agent })}
               onLimits={() => setDialog({ kind: 'limits', agent })}

@@ -30,6 +30,8 @@ const FUNCTIONS = [
   'agents-scheduled',
   'prices-scheduled',
   'watch-scheduled',
+  'research-scheduled',
+  'research-background',
 ];
 
 /**

@@ -384,5 +384,21 @@ single-JSON-state design, deliberately.
   mixed with the owner's judgement. This makes the comparison three-way:
   index fund, rules, and the owner. The dialog guides size and cost only;
   it must never propose a share, and its example text must not name one.
+- **Decided (8 Dec):** an AI research agent, kind `research`, built after the
+  owner asked for a research bot, a trade-suggesting bot, a trading bot, an
+  end-of-day review and a supervisor. They map onto this app rather than onto
+  separate bots: Firecrawl gathers news (`src/research/news.ts`), the model
+  writes one note per share with structured output (`src/research/analyst.ts`),
+  the ordinary runner places orders through the usual rails
+  (`src/agents/research.ts`), each note is shown against the index fund since
+  (`src/research/view.ts`), and the checks, reconciliation and watchdog are the
+  supervisor. The model never touches the broker and only sees shares the
+  owner listed. Measured against VWRP like every agent; the expectation stays
+  that it will not beat it after costs.
+- **Not adopted (8 Dec):** Composio, and Claude placing orders directly through
+  an MCP. Keys already live only in Netlify's environment, never in Claude or
+  the browser; an assistant placing orders outside the runner would bypass the
+  ledger's attribution and the rails. Alpaca is still the open broker decision
+  above (US shares in dollars), not switched.
 - What "start" does to an agent that was killed — fresh cost basis, or
   resumed history for its P/L-since-start figure.

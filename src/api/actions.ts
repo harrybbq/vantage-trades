@@ -69,8 +69,8 @@ export async function doCreateAgent(
   const name = typeof input.name === 'string' ? input.name.trim() : '';
   if (!name) throw new ValidationError('name is required');
   const strategy = input.strategy ?? 'sma';
-  if (strategy !== 'sma' && strategy !== 'hold' && strategy !== 'manual') {
-    throw new ValidationError('strategy must be "sma", "hold" or "manual"');
+  if (strategy !== 'sma' && strategy !== 'hold' && strategy !== 'manual' && strategy !== 'research') {
+    throw new ValidationError('strategy must be "sma", "hold", "manual" or "research"');
   }
 
   return inTransaction(async (tx) => {

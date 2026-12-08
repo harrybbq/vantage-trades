@@ -252,6 +252,19 @@ export function nextStep(view: ControlPanelView, integrity: IntegrityState): Nex
   if (broke) return { title: `Give ${broke.name} some capital`, why: 'It cannot buy anything without a budget. Use Capital on its card; the dialog suggests a sensible size.' };
   const listless = live.find((a) => a.universe.length === 0 && !isManual(a));
   if (listless) return { title: `Choose what ${listless.name} may trade`, why: 'With an empty share list it cannot open anything. Use Universe on its card.' };
+  const reader = live.find((a) => a.strategy === 'research');
+  const r = view.research;
+  if (reader && r && (!r.ready.firecrawl || !r.ready.anthropic)) {
+    return {
+      title: `Add the research keys for ${reader.name}`,
+      why: 'It reads the news with two paid services, and their keys are not set. Until they are, it reads nothing and trades nothing; nothing else is affected.',
+      steps: [
+        'Make a Firecrawl account and copy its API key (it searches and reads the news).',
+        'Make an Anthropic Console account, add a little credit, and create an API key (the AI that reads it).',
+        'In Netlify, add them as FIRECRAWL_API_KEY and ANTHROPIC_API_KEY, then redeploy. Never paste them anywhere else.',
+      ],
+    };
+  }
   const ready = live.find((a) => a.status === 'idle');
   if (ready) {
     return {

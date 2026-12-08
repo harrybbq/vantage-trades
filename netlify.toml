@@ -77,6 +77,8 @@
 #   OWNER_USER_ID         the only user allowed through
 #   BROKER_API_KEY        server-side only, never VITE_-prefixed
 #   BROKER_API_SECRET     server-side only, never VITE_-prefixed
+#   FIRECRAWL_API_KEY     research agent only; server-side, never VITE_-prefixed
+#   ANTHROPIC_API_KEY     research agent only; server-side, never VITE_-prefixed
 #
 # Anything prefixed VITE_ is bundled into public JavaScript. No secret may
 # ever carry that prefix.

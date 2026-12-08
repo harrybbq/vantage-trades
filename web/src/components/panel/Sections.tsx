@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import type { ActivityItem, AgentView, ControlPanelView, PerformanceSeries, Readiness } from '../../lib/api';
+import type { ActivityItem, AgentView, ControlPanelView, PerformanceSeries, Readiness, ResearchView } from '../../lib/api';
+import { ResearchSection } from './Research';
 import { dirOf, formatDay, formatGBP, formatPctArrow, formatPp, formatQtyShort, formatSigned, signOf } from '../../lib/format';
 import { bench, benchLabel, benchShort, benchSymbol } from '../../lib/benchmark';
 import {
@@ -416,7 +417,7 @@ interface AgentActions {
   onKill: () => void;
 }
 
-export function AgentPanel({ agent, color, series, busy, first, ...act }: { agent: AgentView; color: string; series: PerformanceSeries | undefined; busy: boolean; first: boolean } & AgentActions) {
+export function AgentPanel({ agent, color, series, busy, first, research, ...act }: { agent: AgentView; color: string; series: PerformanceSeries | undefined; busy: boolean; first: boolean; research?: ResearchView } & AgentActions) {
   const v = verdictFor(agent, series?.points ?? []);
   const alloc = BigInt(agent.allocatedMinor);
   const cap = agent.dailyLossCapPct === null ? null : (alloc * BigInt(Math.round(agent.dailyLossCapPct * 100))) / 10000n;
@@ -577,6 +578,8 @@ export function AgentPanel({ agent, color, series, busy, first, ...act }: { agen
           <b>Value</b> is what the shares would sell for at the latest price. <b>Locked in</b> is profit from shares it has sold; <b>still moving</b> is the rest, which changes with prices until it sells.
         </div>
       )}
+
+      {agent.strategy === 'research' && research && <ResearchSection agentId={agent.id} research={research} first={first} />}
 
       <div className="chip-row">
         {isManual(agent) ? (

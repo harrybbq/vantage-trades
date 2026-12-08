@@ -4,7 +4,7 @@ import { benchmarkSymbol } from './snapshots.js';
 import { addToUniverse } from './universe.js';
 
 /** Which rule an agent runs. See `src/agents/`. */
-export type StrategyKind = 'sma' | 'hold' | 'manual';
+export type StrategyKind = 'sma' | 'hold' | 'manual' | 'research';
 
 export interface CreateAgentInput {
   id: string;

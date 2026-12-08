@@ -121,6 +121,8 @@ Set these in the Netlify UI. Never in a file, never in a commit.
 | `BENCHMARK_NAME` | optional. What the panel and alerts call the benchmark. Default `World index fund` |
 | `ALERT_NTFY_TOPIC` | optional. A long random topic name (20–64 letters, digits, `-`, `_`) for push alerts through ntfy.sh — see *Alerts* |
 | `RESEND_API_KEY`, `ALERT_EMAIL` | optional. Email alerts through Resend instead of push |
+| `FIRECRAWL_API_KEY` | only for an **AI research agent**. Firecrawl searches and reads the news. Paid per page read |
+| `ANTHROPIC_API_KEY` | only for an **AI research agent**. The model that reads the news and writes notes (`claude-opus-5-5`). Paid per token; a run is about $0.10–0.20 |
 
 **The two `VITE_` ones are deliberate and safe.** A Supabase project URL and
 its anon key are designed to be public — the anon key identifies the project
@@ -362,3 +364,29 @@ exists there is nothing for either to do.
   deploy is the first time it runs anywhere.
 - Corporate actions are unhandled, and the daily loss cap and max order size
   are app-side only. Both must be set broker-side before live money.
+
+## AI research agent
+
+Optional. An agent of the "AI research agent" kind reads the past week's news
+about the shares on its list and writes a note on each: what the articles
+say, and whether to buy, sell or hold. The agent then trades on those notes
+through the same limits as every other agent.
+
+1. Set `FIRECRAWL_API_KEY` and `ANTHROPIC_API_KEY` in Netlify, then redeploy.
+   The panel shows whether each is set, never the value. Never paste either
+   key anywhere else.
+2. Add the agent, give it a small amount of capital and a short share list
+   (each share costs Firecrawl pages and model tokens every morning; at most
+   six are read per run), then start it.
+
+Schedule, weekdays, UTC: prices 07:42, research 08:05, agent run 09:11.
+
+`research-scheduled` only starts the work; `research-background` does it,
+because reading and writing take longer than the 30 seconds a scheduled
+function is allowed. Background functions run for up to 15 minutes. If the
+morning after a weekday shows no research run, the watchdog says so, and the
+function log for `research-background` says why.
+
+Cost is bounded in the code: one run per agent at a time, at most one started
+run per agent every six hours however often the function is called, and at
+most six shares read per run.

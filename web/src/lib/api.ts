@@ -33,7 +33,7 @@ export interface AgentView {
   dailyLossCapPct: number | null;
   startedAt: string | null;
   createdAt: string;
-  /** `sma`, `hold` (buys the benchmark and keeps it), or `manual` (the owner places every order). */
+  /** `sma`, `hold` (buys the benchmark and keeps it), `manual` (the owner places every order), or `research` (acts on an AI's reading of the news). */
   strategy: string;
   /** Today's gain or loss with money given or taken back removed. */
   todayMinor: string | null;
@@ -69,6 +69,45 @@ export interface ControlPanelView {
   alerts: { channel: 'push' | 'email' | null };
   benchmarkSymbol: string;
   benchmarkName: string;
+  research: ResearchView;
+}
+
+export interface ResearchRunView {
+  agentId: string;
+  startedAt: string;
+  finishedAt: string | null;
+  status: 'running' | 'ok' | 'error';
+  detail: string | null;
+  documents: number;
+  notes: number;
+  inputTokens: number;
+  outputTokens: number;
+  pagesRead: number;
+}
+
+export interface ResearchNoteView {
+  id: string;
+  agentId: string;
+  symbol: string;
+  createdAt: string;
+  summary: string;
+  sentiment: 'positive' | 'negative' | 'mixed' | 'none';
+  action: 'buy' | 'sell' | 'hold';
+  sizePct: number;
+  confidence: 'low' | 'medium' | 'high';
+  reason: string;
+  sources: { url: string; title: string }[];
+  status: 'pending' | 'placed' | 'refused' | 'skipped' | 'expired';
+  statusReason: string | null;
+  movePct: number | null;
+  benchMovePct: number | null;
+}
+
+export interface ResearchView {
+  /** Whether each key is set on the server. Never the key. */
+  ready: { firecrawl: boolean; anthropic: boolean };
+  runs: ResearchRunView[];
+  notes: ResearchNoteView[];
 }
 
 export interface CurvePoint {
@@ -233,7 +272,7 @@ export const fetchActivity = () => post<{ items: ActivityItem[] }>({ action: 'ac
  */
 export const reconcileNow = () => post<ControlPanelView>({ action: 'reconcileNow' });
 
-export const createAgent = (id: string, name: string, strategy: 'sma' | 'hold' | 'manual' = 'sma') =>
+export const createAgent = (id: string, name: string, strategy: 'sma' | 'hold' | 'manual' | 'research' = 'sma') =>
   post<ControlPanelView>({ action: 'createAgent', id, name, strategy });
 
 export const setLimits = (agentId: string, dailyLossCapPct: string | null, maxOrderPct: string) =>

@@ -42,6 +42,7 @@ export function view(over: Partial<ControlPanelView> = {}): ControlPanelView {
     alerts: { channel: 'push' },
     benchmarkSymbol: 'VWRP',
     benchmarkName: 'World index fund',
+    research: { ready: { firecrawl: true, anthropic: true }, runs: [], notes: [] },
     ...over,
   };
 }

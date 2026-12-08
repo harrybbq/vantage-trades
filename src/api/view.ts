@@ -11,6 +11,7 @@
  * with no mark, is unknown — and unknown has to look different from zero.
  */
 
+import { researchView, type ResearchView } from '../research/view.js';
 import type { Sql } from '../db.js';
 import { allAgentEquities, unallocatedPool } from '../ledger/equity.js';
 import { universesFor } from '../ledger/universe.js';
@@ -50,7 +51,7 @@ export interface AgentView {
   startedAt: string | null;
   /** When it was created. The panel's colour for an agent follows this. */
   createdAt: string;
-  /** Which rule it runs: `sma`, or `hold` (buy the benchmark and keep it). */
+  /** Which rule it runs: `sma`, `hold` (buy the benchmark and keep it), `manual` or `research`. */
   strategy: string;
   /**
    * Today's gain or loss in pence, with money given or taken back since the
@@ -118,6 +119,8 @@ export interface ControlPanelView {
   benchmarkSymbol: string;
   /** The plain name the panel uses for the benchmark. */
   benchmarkName: string;
+  /** Research agents' latest runs and notes, and whether research is set up. */
+  research: ResearchView;
   /**
    * Something the owner needs to read about the action that produced this
    * view — a kill that could not finish, say. Present only on the response
@@ -312,5 +315,6 @@ export async function controlPanelView(tx: Sql, asOf = new Date()): Promise<Cont
     alerts: { channel: alertChannel() },
     benchmarkSymbol: benchmarkSymbol().toUpperCase(),
     benchmarkName: benchmarkName(),
+    research: await researchView(tx),
   };
 }

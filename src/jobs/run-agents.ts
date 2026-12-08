@@ -18,6 +18,8 @@ import { PaperBroker } from '../broker/paper.js';
 import type { BrokerAdapter } from '../broker/types.js';
 import { SmaCrossover } from '../agents/sma.js';
 import { HoldBenchmark } from '../agents/hold.js';
+import { ResearchFollower } from '../agents/research.js';
+import { pendingNotes, settleNotes } from '../research/run.js';
 import { tick } from '../agents/runner.js';
 import type { Strategy } from '../agents/types.js';
 
@@ -39,6 +41,9 @@ export function strategyFor(agent: RunningAgent): Strategy {
       return new HoldBenchmark();
     case 'sma':
       return new SmaCrossover();
+    case 'research':
+      // Its notes are loaded per run by `runAllAgents`; with none it does nothing.
+      return new ResearchFollower([]);
     default:
       throw new Error(`agent ${agent.id} has an unknown strategy "${agent.strategy}"; it was not run`);
   }
@@ -78,7 +83,17 @@ export async function runAllAgents(
     // One agent throwing used to end the run for every agent after it.
     let outcome: Awaited<ReturnType<typeof tick>>;
     try {
-      outcome = await tick(broker, pick(agent), agentId);
+      if (agent.strategy === 'research') {
+        // The analyst's notes are read here, not by the strategy, which stays
+        // a pure function of what it is handed.
+        const notes = await inTransaction((tx) => pendingNotes(tx, agentId));
+        const follower = new ResearchFollower(notes);
+        outcome = await tick(broker, follower, agentId);
+        const settled = outcome;
+        await inTransaction((tx) => settleNotes(tx, notes, follower.skipped, settled));
+      } else {
+        outcome = await tick(broker, pick(agent), agentId);
+      }
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       console.error(`${agentId}: TICK FAILED - ${message}`);

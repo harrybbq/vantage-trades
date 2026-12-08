@@ -16,6 +16,8 @@ import { closePool, inTransaction } from '../../src/db.js';
 import { expectedReconcileBy } from '../../src/api/view.js';
 import { weeklyDigest } from '../../src/alerts/digest.js';
 import { notify } from '../../src/alerts/notify.js';
+import { anthropicKeySet, firecrawlKey } from '../../src/research/keys.js';
+import { silentResearchAgents } from '../../src/research/run.js';
 
 export default async function watchScheduled(): Promise<Response> {
   const now = new Date();
@@ -41,6 +43,25 @@ export default async function watchScheduled(): Promise<Response> {
         urgent: true,
       });
       done.push('missed check reported');
+    }
+
+    // The research run happens in a background function, which reports its
+    // own errors but cannot report that it never started.
+    if (process.env['AGENTS_ENABLED'] === 'true') {
+      const quiet = await inTransaction((tx) => silentResearchAgents(tx, now));
+      if (quiet.length > 0) {
+        await notify({
+          title: 'Vantage Trades: no research ran yesterday',
+          body:
+            `${quiet.join(', ')} had no research run in the last day. ` +
+            (anthropicKeySet() && firecrawlKey()
+              ? 'The keys are set, so the morning job did not start or did not finish. Netlify\'s function log for research-background says which. '
+              : 'FIRECRAWL_API_KEY or ANTHROPIC_API_KEY is not set in Netlify. ') +
+            'No orders are affected: without fresh notes a research agent does nothing.',
+          urgent: false,
+        });
+        done.push('missing research reported');
+      }
     }
 
     if (now.getUTCDay() === 6) {

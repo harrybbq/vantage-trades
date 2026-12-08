@@ -514,12 +514,12 @@ export function GlobalHaltDialog({
    ------------------------------------------------------------------------- */
 
 export function AddAgentDialog({ onClose, onDone, onError }: Common) {
-  const [kind, setKind] = useState<'hold' | 'sma' | 'manual'>('hold');
+  const [kind, setKind] = useState<'hold' | 'sma' | 'manual' | 'research'>('hold');
   const [name, setName] = useState('');
   const [id, setId] = useState('');
   const [busy, setBusy] = useState(false);
 
-  const shownName = name.trim() || (kind === 'hold' ? benchLabel() : kind === 'manual' ? 'My own picks' : '');
+  const shownName = name.trim() || (kind === 'hold' ? benchLabel() : kind === 'manual' ? 'My own picks' : kind === 'research' ? 'Research' : '');
   const suggestion = shownName
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, '-')
@@ -581,6 +581,16 @@ export function AddAgentDialog({ onClose, onDone, onError }: Common) {
             picking shares yourself beats simply holding the fund, without risking anything.
           </span>
         </label>
+        <label>
+          <input type="radio" name="kind" checked={kind === 'research'} onChange={() => setKind('research')} />
+          <span>
+            <b>AI research agent</b>
+            Each weekday an AI reads the past week’s news about the shares you put on its list and
+            suggests buying, selling or holding; the agent then trades within its limits. AI is good
+            at reading and bad at predicting prices, so expect it to trail {bench()} after costs.
+            Needs two paid keys on the server, and costs roughly a few dollars a month.
+          </span>
+        </label>
       </fieldset>
       <label className="field">
         <span className="label">Name</span>
@@ -588,7 +598,7 @@ export function AddAgentDialog({ onClose, onDone, onError }: Common) {
           type="text"
           value={name}
           onChange={(e) => setName(e.target.value)}
-          placeholder={kind === 'hold' ? benchLabel() : kind === 'manual' ? 'My own picks' : 'Momentum'}
+          placeholder={kind === 'hold' ? benchLabel() : kind === 'manual' ? 'My own picks' : kind === 'research' ? 'Research' : 'Momentum'}
           autoComplete="off"
         />
       </label>
@@ -606,7 +616,7 @@ export function AddAgentDialog({ onClose, onDone, onError }: Common) {
       <p className="hint">
         It starts <strong>idle</strong> with no capital, so it places nothing until you give it some
         and start it.
-        {kind === 'sma' ? ' It also needs a list of shares it may trade.' : ''}
+        {kind === 'sma' || kind === 'research' ? ' It also needs a list of shares it may trade.' : ''}
         {kind === 'manual' ? ' Once started, its card has a Buy button.' : ''}
       </p>
     </Modal>

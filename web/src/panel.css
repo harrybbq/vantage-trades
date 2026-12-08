@@ -350,3 +350,19 @@
 }
 
 .vt table.holds td small.plain { color: var(--muted); font-family: var(--body); font-size: 10.5px; }
+
+/* Research agent: what it read and what it suggested */
+.vt .research { border-top: 1px solid var(--border-lt); padding-top: 10px; display: grid; gap: 6px; }
+.vt .research .row { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+.vt .research .advice { margin: 0; }
+.vt .research .notes { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.vt .research .notes li { border: 1px solid var(--border-lt); border-radius: 10px; padding: 8px 10px; font-size: 13px; line-height: 1.45; min-width: 0; }
+.vt .research .notes li[data-status="expired"], .vt .research .notes li[data-status="skipped"] { opacity: 0.8; }
+.vt .research .notes p { margin: 4px 0 0; overflow-wrap: anywhere; }
+.vt .research .sym { font-weight: 700; }
+.vt .research .act { font-size: 12px; font-weight: 600; padding: 1px 7px; border-radius: 999px; background: var(--overlay); }
+.vt .research .act-buy { color: var(--gain); }
+.vt .research .act-sell { color: var(--loss); }
+.vt .research .since { font-variant-numeric: tabular-nums; color: var(--mid); }
+.vt .research .srcs { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; }
+.vt .research .srcs a { color: var(--em); text-decoration: underline; overflow-wrap: anywhere; }

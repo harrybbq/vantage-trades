@@ -64,6 +64,22 @@ transitions take a row lock (#14).
 - **A hand order for a share nobody has priced spends feed requests.** Up to
   two of the day's 25. Typing many new codes in one day can leave the evening
   price run short; it says so in its alert.
+- **Research runs as a Netlify background function.** Whether the site's
+  plan runs background functions has not been checked from here (?). If it
+  does not, no research happens, nothing trades on it, and the watchdog
+  reports a silent research agent the next morning.
+- **The news search uses the share code, not the company name.** Results for
+  a short code can include pages about something else. The analyst is told
+  to say when nothing relevant was found, and a note without a source cannot
+  trade, but some notes will rest on weak reading.
+- **Articles can try to steer the model.** A page can contain text written
+  for an AI. It is passed as data, and the structure limits the damage: only
+  shares on the owner's list, at most a quarter of cash per buy, at most two
+  orders a run, nothing without a cited source, and every order through the
+  usual rails. It cannot reach the broker, but it can still produce a bad note.
+- **The research endpoint is public, like every function.** Anyone who finds
+  it can start a run; the six-hour limit per agent caps that at a few extra
+  runs a day of paid usage.
 - **Alerts are only as reliable as the scheduler.** The watchdog is a
   separate function, but it runs on the same platform as the jobs it
   watches. If Netlify's scheduler stops entirely, nothing is sent. The
