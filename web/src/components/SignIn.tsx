@@ -1,9 +1,10 @@
-import { useState } from 'react';
-import { signIn } from '../lib/auth';
+import { useEffect, useState } from 'react';
+import { signIn, signInWith, takeReturnedAuthError, type Provider } from '../lib/auth';
 import { Mark } from './Mark';
 
 /**
- * Sign in with the same account you use for Vantage.
+ * Sign in with the same account you use for Vantage, the same ways Vantage
+ * offers: Google, Apple, or email and password.
  *
  * Deliberately says nothing about who the owner is. Signing in successfully
  * as anyone else produces a valid session and then a 401 from the API, which
@@ -14,6 +15,24 @@ export function SignIn() {
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // A provider that refused sends the reason back in the address.
+  useEffect(() => {
+    const returned = takeReturnedAuthError();
+    if (returned) setError(`Sign-in did not finish: ${returned}`);
+  }, []);
+
+  const withProvider = async (provider: Provider) => {
+    setBusy(true);
+    setError(null);
+    try {
+      // Leaves the page; the session arrives when the provider sends it back.
+      await signInWith(provider);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'could not start sign-in');
+      setBusy(false);
+    }
+  };
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -35,7 +54,7 @@ export function SignIn() {
           <Mark size={56} />
           <span className="label">Digital factory</span>
           <h1>Vantage: Trades</h1>
-          <p className="hint">Sign in with your Vantage account.</p>
+          <p className="hint">Sign in with your Vantage account, the same way you sign in to Vantage.</p>
         </div>
 
         {error && (
@@ -43,6 +62,19 @@ export function SignIn() {
             <span>{error}</span>
           </div>
         )}
+
+        <div className="signin-providers" role="group" aria-label="Sign in with your Vantage account">
+          <button type="button" className="btn-provider" onClick={() => void withProvider('google')} disabled={busy}>
+            Continue with Google
+          </button>
+          <button type="button" className="btn-provider" onClick={() => void withProvider('apple')} disabled={busy}>
+            Continue with Apple
+          </button>
+        </div>
+
+        <div className="signin-or" aria-hidden="true">
+          <span>or with email</span>
+        </div>
 
         <label className="field">
           <span className="label">Email</span>
@@ -71,8 +103,8 @@ export function SignIn() {
         </button>
 
         <p className="hint">
-          This panel can move capital between agents and liquidate positions. Access is checked on
-          the server for every request.
+          Only the owner's account can open this panel. It can move capital between agents and sell
+          positions, so access is checked on the server for every request.
         </p>
       </form>
     </div>

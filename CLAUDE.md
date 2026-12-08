@@ -84,6 +84,18 @@ Design reference: the redesign mockup (a private artifact the owner holds), not 
 
 ---
 
+## Keeping this note current
+
+`docs/STATUS.md` is the project's status note, which the owner keeps in their
+Obsidian vault. **Update it in the same commit as every change that is
+deployed**: the date in its frontmatter, the run's figures if they were
+checked, what is built, next steps, any decision made or reversed, and a row
+in "Recent changes". Only what the repo or the session shows; mark anything
+uncertain with (?). No email addresses, keys or account numbers: the repo is
+public.
+
+---
+
 ## Hard rules
 
 - **MONEY SAFETY IS PRIORITY #1.** The equivalent of Vantage's data-safety

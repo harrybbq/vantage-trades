@@ -390,3 +390,28 @@ function log for `research-background` says why.
 Cost is bounded in the code: one run per agent at a time, at most one started
 run per agent every six hours however often the function is called, and at
 most six shares read per run.
+
+## Sign in with your Vantage account (Google and Apple)
+
+Trades signs in against Vantage's Supabase project, so a Vantage account is a
+Trades account. The sign-in screen offers the same Google and Apple buttons
+as Vantage, which need one setting in Supabase:
+
+1. Supabase dashboard → Vantage's project → **Authentication → URL
+   Configuration → Redirect URLs**.
+2. Add `https://vantagetrader.netlify.app` (Trades' address). Leave the
+   **Site URL** as Vantage's address.
+3. Save. No redeploy is needed.
+
+Without step 2, Google and Apple still sign you in, but Supabase sends the
+browser back to the Site URL (Vantage) rather than to Trades.
+
+Google and Apple must already be enabled under **Authentication →
+Providers**, which they are for Vantage. Signing in with Google using the
+same email as an email-and-password account normally joins the two into one
+account, so the owner check still passes; if the panel says it refused the
+account it names which one, and **Sign out** lets you pick another.
+
+An account first created through Trades is a Vantage account. Vantage asks
+any account that has only ever used Google or Apple to accept its Terms on
+its first visit, so nothing it requires is skipped.

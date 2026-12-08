@@ -16,7 +16,7 @@ import { Performance } from './components/panel/Performance';
 import { Activity, AgentPanel, agentColors, AlertsCard, Banner, Coach, FundSummary, Glance, Ownership, PROBLEM_ORDER, ReadinessCard } from './components/panel/Sections';
 import { integrityOf, leadSummary, nextStep } from './lib/guidance';
 import { bench, benchSymbol, setBenchmark } from './lib/benchmark';
-import { authConfigured, currentSession, onAuthChange, signOut } from './lib/auth';
+import { authConfigured, currentSession, onAuthChange, signedInEmail, signOut } from './lib/auth';
 import { AtAGlance } from './components/panel/AtAGlance';
 import { ProfitBars } from './components/panel/ProfitBars';
 import { Mark } from './components/Mark';
@@ -84,7 +84,7 @@ function useGuide(): [boolean, () => void] {
   return [on, toggle];
 }
 
-function describeLoadError(e: unknown): string {
+function describeLoadError(e: unknown, signedAs: string | null = null): string {
   const status = e instanceof api.ApiError ? e.status : 0;
   // A deployed build with no VITE_SUPABASE_* set has no sign-in screen and
   // sends no token, so every call 401s and the panel looks broken for a
@@ -98,8 +98,10 @@ function describeLoadError(e: unknown): string {
   }
   if (status === 401) {
     return (
-      'Signed in, but the server would not accept it. That is either the wrong ' +
-      'account or a server-side Supabase setting — open /api/health, which says which.'
+      `Signed in${signedAs ? ` as ${signedAs}` : ''}, but the server would not accept it. This panel opens ` +
+      'only for the owner\'s Vantage account: if Google or Apple signed you in with a different one, sign ' +
+      'out and choose the right account. If it is the right account, open /api/health, which names the ' +
+      'server-side setting that is wrong.'
     );
   }
   // 503 means the server recognised its own fault and named it, so the
@@ -114,6 +116,11 @@ function describeLoadError(e: unknown): string {
 function ControlPanel() {
   const [view, setView] = useState<ControlPanelView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // Which account is signed in, so a refusal can say whose it was.
+  const [signedAs, setSignedAs] = useState<string | null>(null);
+  useEffect(() => {
+    void signedInEmail().then(setSignedAs);
+  }, []);
   const [error, setError] = useState<string | null>(null);
   // Something the server wants read about the action just taken — a kill
   // that could not finish, say. Not an error: the action did something.
@@ -131,9 +138,9 @@ function ControlPanel() {
       setView(await api.fetchPanel());
       setLoadError(null);
     } catch (e) {
-      setLoadError(describeLoadError(e));
+      setLoadError(describeLoadError(e, signedAs));
     }
-  }, []);
+  }, [signedAs]);
 
   // The record moves once a day; it is fetched on load and after each action,
   // not on the poll.
@@ -193,6 +200,11 @@ function ControlPanel() {
               <button className="btn v-sm" onClick={() => void load()}>
                 Retry
               </button>
+              {authConfigured && (
+                <button className="btn v-sm" onClick={() => void signOut()}>
+                  Sign out
+                </button>
+              )}
             </div>
           ) : (
             <div className="loading">Loading the ledger…</div>

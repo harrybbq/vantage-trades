@@ -83,6 +83,57 @@ export async function signIn(email: string, password: string): Promise<void> {
   throw new Error(error.message);
 }
 
+/**
+ * Sign in the way Vantage offers: Google or Apple, on the same account.
+ *
+ * Trades and Vantage share one Supabase project, so this is the same account
+ * whichever app it starts from: same user id, same owner check on the server.
+ * Supabase sends the browser to the provider and back to this page, where the
+ * client picks the session up from the address. The page's own address must
+ * be in the project's allowed redirect URLs, or Supabase sends the browser to
+ * the project's main site (Vantage) instead; docs/DEPLOY.md says how.
+ *
+ * An account created this way is a Vantage account. Vantage asks any account
+ * that has only ever signed in with Google or Apple to accept its Terms on
+ * first visit, so starting here skips nothing it requires.
+ */
+export type Provider = 'google' | 'apple';
+
+export async function signInWith(provider: Provider): Promise<void> {
+  const { error } = await supabase().auth.signInWithOAuth({
+    provider,
+    options: {
+      redirectTo: window.location.origin,
+      // Google otherwise signs straight into whichever account the browser
+      // last used, which is the wrong one surprisingly often.
+      ...(provider === 'google' ? { queryParams: { prompt: 'select_account' } } : {}),
+    },
+  });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * A sign-in that failed at the provider comes back with the reason in the
+ * address. Read it once, then clear it so a reload does not show it again.
+ */
+export function takeReturnedAuthError(): string | null {
+  try {
+    const params = new URLSearchParams(window.location.hash.replace(/^#/, '') || window.location.search);
+    const message = params.get('error_description') ?? params.get('error');
+    if (!message) return null;
+    window.history.replaceState(null, '', window.location.pathname);
+    return message.replace(/\+/g, ' ');
+  } catch {
+    return null;
+  }
+}
+
+/** The signed-in account's email, for saying which account the server refused. */
+export async function signedInEmail(): Promise<string | null> {
+  const session = await currentSession();
+  return session?.user.email ?? null;
+}
+
 export async function signOut(): Promise<void> {
   if (!authConfigured) return;
   await supabase().auth.signOut();
