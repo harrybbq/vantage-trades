@@ -25,6 +25,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import type { NewsDoc } from './news.js';
+import type { ForecastRecord, MemoryNote } from './forecasts.js';
 import { MAX_BUY_PCT } from '../agents/research.js';
 
 export const ANALYST_MODEL = 'claude-opus-5-5';
@@ -40,6 +41,10 @@ export interface AnalystInput {
   holdings: { symbol: string; qty: string }[];
   cashPounds: string;
   today: string;
+  /** Its own latest note on each share, with what happened since. */
+  memory?: MemoryNote[];
+  /** How its forecasts have scored so far. */
+  record?: ForecastRecord | null;
 }
 
 export type Sentiment = 'positive' | 'negative' | 'mixed' | 'none';
@@ -55,6 +60,8 @@ export interface Note {
   confidence: Confidence;
   reason: string;
   sources: { url: string; title: string }[];
+  /** Chance, 0–100, that the share beats the index fund over the next 20 trading days. Scored later; never acted on. */
+  beatChance: number;
 }
 
 export interface AnalystResult {
@@ -78,6 +85,7 @@ const Answer = z.object({
       size_pct: z.number(),
       confidence: z.enum(['low', 'medium', 'high']),
       reason: z.string(),
+      beat_chance: z.number(),
       source_ids: z.array(z.string()),
     }),
   ),
@@ -96,7 +104,10 @@ For each share on the list, write exactly one note:
 - size_pct: for buy, the percent of the agent's cash to spend, at most ${MAX_BUY_PCT}. For sell, the percent of the current holding to sell, 1 to 100. 0 for hold.
 - confidence: low, medium or high, about the facts, not about the price.
 - reason: one or two sentences tying the action to specific facts in the articles.
+- beat_chance: your chance, 0 to 100, that this share does better than the World index fund over the next 20 trading days. This is scored against what actually happens, and a coin toss (50 every time) is the score to beat. Nobody can usually tell, so stay close to 50 unless the articles give a concrete reason, and never go beyond 30 to 70 on news alone. Being confidently wrong scores worse than saying 50.
 - source_ids: the ids of the documents the note rests on. A buy or sell with no source will be discarded.
+
+Before the news you may be shown your own earlier notes, what each share and the fund did since, and how your forecasts have scored. Use them to stay consistent and to notice where you were wrong, not to chase prices: a share moving over a few days or weeks is mostly noise, and a move after your note is not a reason on its own to trade again. If your record is no better than a coin toss, keep your chances closer to 50.
 
 You may only sell a share the agent holds. Never write about a share that is not on the list.
 
@@ -112,6 +123,13 @@ export function buildPrompt(input: AnalystInput): string {
   );
   lines.push(`Shares on its list: ${input.symbols.join(', ')}.`);
   lines.push('');
+  const memory = memoryLines(input);
+  if (memory.length > 0) {
+    lines.push('<memory>');
+    lines.push(...memory);
+    lines.push('</memory>');
+    lines.push('');
+  }
   for (const symbol of input.symbols) {
     const docs = input.docs.get(symbol) ?? [];
     lines.push(`<share symbol="${symbol}">`);
@@ -127,6 +145,36 @@ export function buildPrompt(input: AnalystInput): string {
 }
 
 const escapeAttr = (s: string) => s.replace(/["<>\n]/g, ' ');
+
+const signed = (n: number | null) => (n === null ? 'unknown' : `${n > 0 ? '+' : n < 0 ? '−' : ''}${Math.abs(n).toFixed(1)}%`);
+
+/**
+ * Its own earlier notes and score, as plain lines. The reasons were written by
+ * the model from untrusted articles, so they are cut short and stripped of
+ * anything that looks like a tag before going back in.
+ */
+export function memoryLines(input: AnalystInput): string[] {
+  const out: string[] = [];
+  const notes = (input.memory ?? []).filter((m) => input.symbols.includes(m.symbol));
+  if (notes.length > 0) {
+    out.push('Your latest earlier note on each share, and what happened since (share against the World index fund):');
+    for (const m of notes) {
+      const what = m.action === 'hold' ? 'hold' : `${m.action} ${m.sizePct}%`;
+      const chance = m.beatChance === null ? '' : `, chance of beating the fund ${m.beatChance}%`;
+      const reason = m.reason.replace(/<[^>]*>/g, '').replace(/\s+/g, ' ').trim().slice(0, 200);
+      out.push(`- ${m.symbol}, ${m.at.slice(0, 10)}: ${what}${chance}. Reason given: "${reason}". Since: ${m.symbol} ${signed(m.sharePct)}, fund ${signed(m.benchPct)}.`);
+    }
+  }
+  const r = input.record;
+  if (r && r.made > 0) {
+    out.push(
+      r.scored === 0
+        ? `Forecast record: ${r.made} made, none scored yet (each is scored after ${r.horizonDays} trading days).`
+        : `Forecast record: ${r.scored} scored of ${r.made}; ${r.cameTrue} of ${r.calls} calls came true; Brier score ${r.brier} (a coin toss scores 0.25, lower is better).`,
+    );
+  }
+  return out;
+}
 
 /**
  * Keep only what the rest of the system can safely act on.
@@ -159,6 +207,11 @@ export function checkNotes(raw: RawAnswer, input: AnalystInput): { notes: Note[]
       .filter((d): d is NewsDoc => d !== undefined)
       .map((d) => ({ url: d.url, title: d.title }));
 
+    const chance = Number.isFinite(n.beat_chance) ? Math.round(Math.max(0, Math.min(100, n.beat_chance))) : 50;
+    if (!Number.isFinite(n.beat_chance) || n.beat_chance < 0 || n.beat_chance > 100) {
+      corrections.push(`${symbol}: a chance of ${String(n.beat_chance).slice(0, 12)} was read as ${chance}`);
+    }
+
     let action: Action = n.action;
     let size = Number.isFinite(n.size_pct) ? n.size_pct : 0;
 
@@ -190,6 +243,7 @@ export function checkNotes(raw: RawAnswer, input: AnalystInput): { notes: Note[]
       confidence: n.confidence,
       reason: n.reason.trim().slice(0, 1200) || 'No reason given.',
       sources,
+      beatChance: chance,
     });
   }
 

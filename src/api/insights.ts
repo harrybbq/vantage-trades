@@ -102,7 +102,7 @@ export async function readiness(tx: Sql, now = new Date()): Promise<Readiness> {
   };
 }
 
-export type ActivityKind = 'fill' | 'control' | 'check' | 'money';
+export type ActivityKind = 'fill' | 'control' | 'check' | 'money' | 'research';
 
 export interface ActivityItem {
   at: string;
@@ -157,7 +157,38 @@ export async function activity(tx: Sql, limit = 100): Promise<ActivityItem[]> {
     [limit],
   );
 
+  // Finished research runs: what the AI read and what its notes said. A run
+  // still going is shown live on the agent's card, not here.
+  const research = await tx.query<{
+    at: Date; agent_id: string; status: string; detail: string | null; documents: number; shares: number;
+    holds: number; buys: number; sells: number;
+  }>(
+    `select coalesce(r.finished_at, r.started_at) as at, r.agent_id, r.status, r.detail, r.documents,
+            (select count(distinct n.symbol)::int from research.notes n where n.run_id = r.id) as shares,
+            (select count(*)::int from research.notes n where n.run_id = r.id and n.action = 'hold') as holds,
+            (select count(*)::int from research.notes n where n.run_id = r.id and n.action = 'buy') as buys,
+            (select count(*)::int from research.notes n where n.run_id = r.id and n.action = 'sell') as sells
+       from research.runs r where r.status <> 'running'
+      order by r.started_at desc limit $1`,
+    [limit],
+  );
+
   const items: ActivityItem[] = [
+    ...research.rows.map((r) => {
+      const notes = r.holds + r.buys + r.sells;
+      const split = [r.holds && `${r.holds} hold`, r.buys && `${r.buys} buy`, r.sells && `${r.sells} sell`].filter(Boolean).join(', ');
+      return {
+        at: r.at.toISOString(),
+        kind: 'research' as const,
+        agentId: r.agent_id,
+        title:
+          r.status === 'ok'
+            ? `Read ${r.documents} article${r.documents === 1 ? '' : 's'} on ${r.shares} share${r.shares === 1 ? '' : 's'} and wrote ${notes} note${notes === 1 ? '' : 's'}${split ? `: ${split}` : ''}`
+            : 'The research run had a problem',
+        tags: r.status === 'ok' ? [] : [r.detail?.slice(0, 200) ?? 'no detail recorded'],
+        amountMinor: null,
+      };
+    }),
     ...fills.rows.map((f) => {
       const gross = (parseQty(f.qty) * f.price_minor) / 100_000_000n;
       const tags = [f.key.startsWith('kill:') ? 'sold by Kill' : f.key.startsWith('manual:') ? 'placed by you' : 'placed by the agent'];

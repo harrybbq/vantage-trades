@@ -22,6 +22,7 @@ import { benchmarkSymbol } from '../ledger/snapshots.js';
 import { formatGBP, formatQty } from '../money.js';
 import type { AnalyseFn, Note } from './analyst.js';
 import type { NewsDoc, SearchFn } from './news.js';
+import { forecastRecord, lastNotes } from './forecasts.js';
 
 export const MIN_HOURS_BETWEEN = 6;
 export const MAX_SHARES = 6;
@@ -98,6 +99,8 @@ export async function researchAgent(agentId: string, deps: ResearchDeps): Promis
         name: agent.rows[0]?.name ?? agentId,
         universe: await listUniverse(tx, agentId),
         equity: await agentEquity(tx, agentId),
+        memory: await lastNotes(tx, agentId),
+        record: await forecastRecord(tx, agentId),
       };
     });
 
@@ -137,6 +140,8 @@ export async function researchAgent(agentId: string, deps: ResearchDeps): Promis
       holdings: setup.equity.holdings.map((h) => ({ symbol: h.symbol, qty: formatQty(h.qty).replace(/\.?0+$/, '') })),
       cashPounds: formatGBP(setup.equity.cashMinor).replace('£', ''),
       today: now.toISOString().slice(0, 10),
+      memory: setup.memory,
+      record: setup.record,
     });
 
     await inTransaction(async (tx) => {
@@ -175,15 +180,15 @@ async function insertNote(tx: Sql, runId: string, agentId: string, note: Note, p
   await tx.query(
     `insert into research.notes
        (run_id, agent_id, symbol, summary, sentiment, action, size_pct, confidence, reason, sources,
-        status, status_reason, price_minor_at, bench_price_minor_at)
-     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14)`,
+        status, status_reason, price_minor_at, bench_price_minor_at, beat_chance)
+     values ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::jsonb, $11, $12, $13, $14, $15)`,
     [
       runId, agentId, note.symbol, note.summary, note.sentiment, note.action, note.sizePct, note.confidence,
       note.reason, JSON.stringify(note.sources),
       // A hold is a reading, not a request: nothing waits on it.
       note.action === 'hold' ? 'skipped' : 'pending',
       note.action === 'hold' ? 'the research suggested holding' : null,
-      price?.toString() ?? null, bench?.toString() ?? null,
+      price?.toString() ?? null, bench?.toString() ?? null, note.beatChance,
     ],
   );
 }

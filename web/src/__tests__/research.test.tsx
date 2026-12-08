@@ -32,12 +32,13 @@ const note = (over: Partial<ResearchNoteView> = {}): ResearchNoteView => ({
   statusReason: null,
   movePct: 2.5,
   benchMovePct: -0.4,
+  beatChance: null,
   ...over,
 });
 
 const research = (over: Partial<ResearchView> = {}): ResearchView => ({
   ready: { firecrawl: true, anthropic: true },
-  runs: [{ agentId: 'reader', startedAt: '2026-12-08T08:05:00.000Z', finishedAt: '2026-12-08T08:06:30.000Z', status: 'ok', detail: 'Read 3 articles about 2 shares; suggested 1 trade.', documents: 3, notes: 2, inputTokens: 20000, outputTokens: 2000, pagesRead: 6 }],
+  runs: [{ agentId: 'reader', startedAt: '2026-12-08T08:05:00.000Z', finishedAt: '2026-12-08T08:06:30.000Z', status: 'ok', detail: 'Read 3 articles about 2 shares; suggested 1 trade.', documents: 3, notes: 2, inputTokens: 20000, outputTokens: 2000, pagesRead: 6, holds: 1, buys: 1, sells: 0 }],
   notes: [note(), note({ id: '2', symbol: 'GSK', action: 'hold', sizePct: 0, status: 'skipped', statusReason: 'the research suggested holding', sources: [] })],
   ...over,
 });

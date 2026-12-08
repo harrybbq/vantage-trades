@@ -20,6 +20,9 @@ import { authConfigured, currentSession, onAuthChange, signedInEmail, signOut } 
 import { AtAGlance } from './components/panel/AtAGlance';
 import { ProfitBars } from './components/panel/ProfitBars';
 import { Mark } from './components/Mark';
+import { ForecastCard, Moment, WhatHappened } from './components/panel/Living';
+import { latestMoment, livingState } from './lib/living';
+import { isParked } from './lib/glance';
 import './panel.css';
 
 type Dialog =
@@ -113,7 +116,18 @@ function describeLoadError(e: unknown, signedAs: string | null = null): string {
   return e instanceof Error ? e.message : 'could not load the control panel';
 }
 
+/** The current time, refreshed every `ms`, so countdowns and "just now" move on their own. */
+function useNow(ms = 30_000): Date {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const t = setInterval(() => setNow(new Date()), ms);
+    return () => clearInterval(t);
+  }, [ms]);
+  return now;
+}
+
 function ControlPanel() {
+  const now = useNow();
   const [view, setView] = useState<ControlPanelView | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   // Which account is signed in, so a refusal can say whose it was.
@@ -154,14 +168,29 @@ function ControlPanel() {
     }
   }, []);
 
+  // The activity feed drives the cards' timelines, so it is refreshed on its
+  // own slower poll. A failure here keeps the last list rather than alarming:
+  // the panel's own poll reports lost contact.
+  const loadActivity = useCallback(async () => {
+    try {
+      setItems((await api.fetchActivity()).items);
+    } catch {
+      /* the next poll tries again */
+    }
+  }, []);
+
   useEffect(() => {
     void load();
     void loadRecord();
     // Poll rather than push. A panel showing a stale position is worse than
     // one a few seconds behind.
     const timer = setInterval(() => void load(), 15_000);
-    return () => clearInterval(timer);
-  }, [load, loadRecord]);
+    const feed = setInterval(() => void loadActivity(), 60_000);
+    return () => {
+      clearInterval(timer);
+      clearInterval(feed);
+    };
+  }, [load, loadRecord, loadActivity]);
 
   /** Apply what the server committed. No optimistic updates: for money, that is a guess shown as fact. */
   const applyView = useCallback(
@@ -217,8 +246,11 @@ function ControlPanel() {
   // The benchmark's plain name, for every component below.
   setBenchmark(view.benchmarkName, view.benchmarkSymbol);
 
-  // Problems first, everywhere agents are listed.
-  const live = view.agents.filter((a) => a.status !== 'killed').sort((a, b) => PROBLEM_ORDER[a.status] - PROBLEM_ORDER[b.status]);
+  // Problems first, everywhere agents are listed; parked agents, which do
+  // nothing and need nothing, last.
+  const live = view.agents
+    .filter((a) => a.status !== 'killed')
+    .sort((a, b) => Number(isParked(a)) - Number(isParked(b)) || PROBLEM_ORDER[a.status] - PROBLEM_ORDER[b.status]);
   const killed = view.agents.filter((a) => a.status === 'killed');
   const integrity = integrityOf(view);
   const next = nextStep(view, integrity);
@@ -232,6 +264,8 @@ function ControlPanel() {
   const chosenEvents = (items ?? []).filter((i) => i.kind !== 'check' && (selected === 'fund' ? i.kind === 'money' && i.agentId === null : i.agentId === selected));
   // A hold agent is the benchmark; it has no lead to judge.
   const leads = live.filter((a) => a.strategy !== 'hold').map((a) => leadSummary(seriesById.get(a.id)?.points ?? []));
+
+  const moment = latestMoment(items, now);
 
   const findOnChart = (item: ActivityItem) => {
     if (!item.agentId) return;
@@ -306,132 +340,160 @@ function ControlPanel() {
           />
         )}
 
-        <AtAGlance
-          view={view}
-          readiness={perf?.readiness ?? null}
-          series={seriesById}
-          colors={colors}
-          integrity={integrity}
-          next={next}
-          onNext={() => document.getElementById('next-step')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
-        />
-
-        <ProfitBars fund={perf?.performance.fund} agents={perf?.performance.agents ?? []} views={view.agents} fundToday={view.todayMinor} />
-
-        <div id="next-step">
-          <Coach view={view} readiness={perf?.readiness ?? null} next={next} />
-        </div>
-
-        <FundSummary view={view} colors={colors} onFunds={() => setDialog({ kind: 'funds' })} />
-
-        <div className="section-h" id="performance">
-          <h2>Is it beating doing nothing?</h2>
-          <span className="sub">Each agent against the same money put into {bench()} on the same days</span>
-        </div>
-        <section className="card">
-          <div className="perf-controls">
-            <span className="seg" aria-label="Whose performance">
-              {chartable.map((a) => (
-                <button key={a.id} aria-pressed={selected === a.id} onClick={() => { setWho(a.id); setFocusDay(null); }}>
-                  {a.name}
-                </button>
-              ))}
-              <button aria-pressed={selected === 'fund'} onClick={() => { setWho('fund'); setFocusDay(null); }}>
-                Whole fund
-              </button>
-            </span>
-          </div>
-          {perf === null ? (
-            <div className="loading">Loading the record…</div>
-          ) : chosenSeries ? (
-            <Performance key={selected} series={chosenSeries} color={chosenColor} events={chosenEvents} focusDay={focusDay} />
-          ) : (
-            <div className="empty">
-              <b>Not enough data yet</b>This agent has no record to compare with {bench()} yet.
-            </div>
-          )}
-          <div className="explain">
-            <b>How to read this.</b> The top chart is the return since the start, with <b>{bench()}</b> dashed. That is one fund holding about 3,700 companies worldwide (its stock-market code is {benchSymbol()}); buying it and doing nothing is the bar to beat. Switch to <b>£</b> to see real money, with a stepped line for the money put in. The middle chart is the gap between the two in <b>percentage points (pp)</b>: 5% against the fund's 4% is 1 pp ahead. The bottom chart shows how far it has fallen below its <b>best-ever value</b>.
-          </div>
-          <div className="explain">
-            <b>The grey bands.</b> If the agent had no skill at all, its lead would stay inside the darkest band about half the time, inside the middle band 4 days in 5, and inside the whole grey area 19 days in 20. A lead inside the grey is what luck alone looks like. It widens over time because luck has longer to wander.
-          </div>
-          <div className="explain">
-            <b>% and £.</b> The % view ignores when money was added, so it shows how the agent's <b>choices</b> did, and is the fair comparison with {bench()}. The £ view shows what the <b>money</b> actually did. The two can disagree, even about whether it made or lost money. There are no "per year" figures: under a year of record they mislead.
-          </div>
-        </section>
-
-        <div className="section-h">
-          <h2>Agents</h2>
-          <span className="sub">
-            Problems first · {live.length} active{killed.length ? ` · ${killed.length} stood down` : ''}
-          </span>
-        </div>
-        <Glance agents={view.agents} series={seriesById} colors={colors} />
-
-        <section className="agents">
-          {live.map((agent, i) => (
-            <AgentPanel
-              key={agent.id}
-              agent={agent}
-              color={colors.get(agent.id)!}
-              series={seriesById.get(agent.id)}
-              busy={busy}
-              first={i === 0}
-              research={view.research}
-              onCapital={() => setDialog({ kind: 'capital', agent })}
-              onUniverse={() => setDialog({ kind: 'universe', agent })}
-              onLimits={() => setDialog({ kind: 'limits', agent })}
-              onBuy={() => setDialog({ kind: 'trade', agent, side: 'buy' })}
-              onSell={(symbol) => setDialog({ kind: 'trade', agent, side: 'sell', symbol })}
-              onHalt={() => void run(() => api.halt(agent.id, 'halted from the control panel'))}
-              onStart={() => void run(() => api.start(agent.id))}
-              onKill={() => setDialog({ kind: 'kill', agent })}
+        {/* On a wide screen: where you stand on the left, the agents in the
+            middle, what happened on the right. Narrower, the three stack in
+            that order. */}
+        <div className="dash">
+          <div className="dash-l">
+            <AtAGlance
+              view={view}
+              readiness={perf?.readiness ?? null}
+              series={seriesById}
+              colors={colors}
+              integrity={integrity}
+              next={next}
+              onNext={() => document.getElementById('next-step')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
             />
-          ))}
-        </section>
+            <div id="next-step">
+              <Coach view={view} readiness={perf?.readiness ?? null} next={next} />
+            </div>
+          </div>
 
-        <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
-          {killed.map((a) => (
-            <div className="card" key={a.id}>
-              <b>{a.name}</b> <span className="mono why">{a.id}</span>
-              <div className="why">Stood down. Restarting is a deliberate decision about whether its record resumes or starts fresh, so it is not a button yet.</div>
+          <div className="dash-m">
+            {moment && <Moment item={moment} agents={view.agents} research={view.research} now={now} />}
+            <div className="section-h">
+              <h2>Agents</h2>
+              <span className="sub">
+                Problems first · {live.length} active{killed.length ? ` · ${killed.length} stood down` : ''}
+              </span>
             </div>
-          ))}
-          <div className="card add-card" style={{ padding: 14 }}>
-            <div>
-              <button className="btn v-primary v-sm" onClick={() => setDialog({ kind: 'addAgent' })} disabled={busy}>
-                + Add an agent
-              </button>
+            <Glance agents={view.agents} series={seriesById} colors={colors} />
+
+            <section className="agents">
+              {live.map((agent, i) => (
+                <AgentPanel
+                  key={agent.id}
+                  agent={agent}
+                  color={colors.get(agent.id)!}
+                  series={seriesById.get(agent.id)}
+                  busy={busy}
+                  first={i === 0}
+                  research={view.research}
+                  living={livingState(agent, { research: view.research, items, now })}
+                  onCapital={() => setDialog({ kind: 'capital', agent })}
+                  onUniverse={() => setDialog({ kind: 'universe', agent })}
+                  onLimits={() => setDialog({ kind: 'limits', agent })}
+                  onBuy={() => setDialog({ kind: 'trade', agent, side: 'buy' })}
+                  onSell={(symbol) => setDialog({ kind: 'trade', agent, side: 'sell', symbol })}
+                  onHalt={() => void run(() => api.halt(agent.id, 'halted from the control panel'))}
+                  onStart={() => void run(() => api.start(agent.id))}
+                  onKill={() => setDialog({ kind: 'kill', agent })}
+                />
+              ))}
+            </section>
+
+            <div style={{ marginTop: 16, display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 16 }}>
+              {killed.map((a) => (
+                <div className="card" key={a.id}>
+                  <b>{a.name}</b> <span className="mono why">{a.id}</span>
+                  <div className="why">Stood down. Restarting is a deliberate decision about whether its record resumes or starts fresh, so it is not a button yet.</div>
+                </div>
+              ))}
+              <div className="card add-card" style={{ padding: 14 }}>
+                <div>
+                  <button className="btn v-primary v-sm" onClick={() => setDialog({ kind: 'addAgent' })} disabled={busy}>
+                    + Add an agent
+                  </button>
+                </div>
+                <div className="why">Starts idle, with no capital and no share list. It places nothing until you set both.</div>
+              </div>
             </div>
-            <div className="why">Starts idle, with no capital and no share list. It places nothing until you set both.</div>
+
+          </div>
+
+          <div className="dash-r">
+            <ProfitBars fund={perf?.performance.fund} agents={perf?.performance.agents ?? []} views={view.agents} fundToday={view.todayMinor} />
+            <WhatHappened
+              items={items}
+              agents={view.agents}
+              colors={colors}
+              now={now}
+              onAll={() => document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
+            />
+            <ForecastCard research={view.research} agents={view.agents} guide={guide} />
           </div>
         </div>
 
-        <div className="section-h">
-          <h2>Who owns what</h2>
-          <span className="sub">The broker sees one account; the ledger splits it between agents</span>
-        </div>
-        <section className="card">
-          <Ownership view={view} colors={colors} />
-          <div className="explain">
-            The broker does not know your agents exist. If two agents both own a share, it shows <b>one</b> holding. This checks that the agents' shares add up to exactly what the broker holds. A mismatch means the ledger has lost track of something, and the next check will say so at the top of the page.
+        <div className="lower">
+          <div className="lower-main">
+            <FundSummary view={view} colors={colors} onFunds={() => setDialog({ kind: 'funds' })} />
+            <div className="section-h" id="performance">
+              <h2>Is it beating doing nothing?</h2>
+              <span className="sub">Each agent against the same money put into {bench()} on the same days</span>
+            </div>
+            <section className="card">
+              <div className="perf-controls">
+                <span className="seg" aria-label="Whose performance">
+                  {chartable.map((a) => (
+                    <button key={a.id} aria-pressed={selected === a.id} onClick={() => { setWho(a.id); setFocusDay(null); }}>
+                      {a.name}
+                    </button>
+                  ))}
+                  <button aria-pressed={selected === 'fund'} onClick={() => { setWho('fund'); setFocusDay(null); }}>
+                    Whole fund
+                  </button>
+                </span>
+              </div>
+              {perf === null ? (
+                <div className="loading">Loading the record…</div>
+              ) : chosenSeries ? (
+                <Performance key={selected} series={chosenSeries} color={chosenColor} events={chosenEvents} focusDay={focusDay} />
+              ) : (
+                <div className="empty">
+                  <b>Not enough data yet</b>This agent has no record to compare with {bench()} yet.
+                </div>
+              )}
+              <div className="explain">
+                <b>How to read this.</b> The top chart is the return since the start, with <b>{bench()}</b> dashed. That is one fund holding about 3,700 companies worldwide (its stock-market code is {benchSymbol()}); buying it and doing nothing is the bar to beat. Switch to <b>£</b> to see real money, with a stepped line for the money put in. The middle chart is the gap between the two in <b>percentage points (pp)</b>: 5% against the fund's 4% is 1 pp ahead. The bottom chart shows how far it has fallen below its <b>best-ever value</b>.
+              </div>
+              <div className="explain">
+                <b>The grey bands.</b> If the agent had no skill at all, its lead would stay inside the darkest band about half the time, inside the middle band 4 days in 5, and inside the whole grey area 19 days in 20. A lead inside the grey is what luck alone looks like. It widens over time because luck has longer to wander.
+              </div>
+              <div className="explain">
+                <b>% and £.</b> The % view ignores when money was added, so it shows how the agent's <b>choices</b> did, and is the fair comparison with {bench()}. The £ view shows what the <b>money</b> actually did. The two can disagree, even about whether it made or lost money. There are no "per year" figures: under a year of record they mislead.
+              </div>
+            </section>
+
           </div>
-        </section>
+          <div className="lower-side">
+            <div className="section-h">
+              <h2>Who owns what</h2>
+              <span className="sub">The broker sees one account; the ledger splits it between agents</span>
+            </div>
+            <section className="card">
+              <Ownership view={view} colors={colors} />
+              <div className="explain">
+                The broker does not know your agents exist. If two agents both own a share, it shows <b>one</b> holding. This checks that the agents' shares add up to exactly what the broker holds. A mismatch means the ledger has lost track of something, and the next check will say so at the top of the page.
+              </div>
+            </section>
 
-        <div className="section-h">
-          <h2>Ready for real money?</h2>
-          <span className="sub">Real money stays locked until every line is ticked</span>
+            <div className="section-h">
+              <h2>Ready for real money?</h2>
+              <span className="sub">Real money stays locked until every line is ticked</span>
+            </div>
+            {perf ? <ReadinessCard readiness={perf.readiness} leads={leads} /> : <div className="loading">Loading…</div>}
+
+            <div className="section-h">
+              <h2>Alerts</h2>
+              <span className="sub">So that not looking is safe</span>
+            </div>
+            <AlertsCard view={view} busy={busy} onTest={() => void run(() => api.testAlert())} />
+
+          </div>
+          <div className="lower-full">
+            <Activity items={items} colors={colors} onFind={findOnChart} />
+          </div>
         </div>
-        {perf ? <ReadinessCard readiness={perf.readiness} leads={leads} /> : <div className="loading">Loading…</div>}
-
-        <div className="section-h">
-          <h2>Alerts</h2>
-          <span className="sub">So that not looking is safe</span>
-        </div>
-        <AlertsCard view={view} busy={busy} onTest={() => void run(() => api.testAlert())} />
-
-        <Activity items={items} colors={colors} onFind={findOnChart} />
       </main>
 
       {dialog?.kind === 'capital' && (

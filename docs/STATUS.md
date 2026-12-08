@@ -42,16 +42,17 @@ As of 8 Dec 2026, valued at the 7 Dec close:
 |---|---|---|---|
 | World index fund | £300 | £293.37 | −£6.63 |
 | My own picks | £100 | £100.00 | no trades yet |
-| Pool (unallocated) | £100 | £100.00 | — |
+| Research (AI) | £100 | £100.00 | no trades yet |
 | **Total** | **£500** | **£493.37** | **−£6.63 (−1.32%)** |
 
 - Day 5 of 60 trading days; verdicts around late February.
 - Ledger and broker matched every weeknight since the run began.
 - `momentum-1` (moving-average rule) is parked: no money, empty share list.
-- AI research agent: created and started on 8 Dec, with no capital and no
-  share list yet; both research keys added in Netlify (8 Dec) and the site
-  redeployed. First research run due 08:05 UTC the next weekday once it has
-  shares to read.
+- AI research agent: started on 8 Dec with £100 and six London shares on
+  its list (AZN, HSBA, REL, RIO, SHEL, ULVR, all priced); both research keys
+  set in Netlify. First research run due 08:05 UTC on 9 Dec, first orders
+  possible at 09:11.
+- The pool is empty: all £500 is with agents.
 - Alerts: not confirmed set up (?).
 
 ## What's built and working
@@ -66,6 +67,21 @@ As of 8 Dec 2026, valued at the 7 Dec close:
   day N of 60, next step, one line per agent); gain or loss as bars, day by
   day or week by week; performance against the index fund with luck bands;
   agent cards; real-money checklist; activity log.
+- **Wide screens:** three columns from 1440px wide (where you stand, the
+  agents, what happened), so the main picture fits without scrolling; the
+  detail sits below. Narrower screens stack the same three in that order.
+- **Living cards:** each agent shows what it is doing now (reading the news,
+  notes ready, acted today, holding, waiting for you, halted, parked), a
+  countdown to its next scheduled run, today's timeline, a one-line diary
+  and its week in four numbers. A trade in the last hour shows as a banner;
+  a "What happened" feed shows the latest events and what is coming up.
+  Limits, calendar and research notes fold away under each card.
+- **Research memory and forecast record:** each note now also gives the
+  chance the share beats the index fund over 20 trading days. Once the 20
+  days pass it is scored against a coin toss (Brier score), and the panel
+  says "too few to tell" until 30 are scored. Before each run the AI is shown
+  its last note on each share, what the share and the fund did since, and its
+  score. Nothing acts on the forecasts.
 - **Prices:** Alpha Vantage, London listings in pounds, twice each weekday.
   Figures run one trading day behind, and the summary says which close.
 - **Identity:** Vantage's family — cream tile, phthalo green, a block at top
@@ -79,8 +95,10 @@ As of 8 Dec 2026, valued at the 7 Dec close:
 From the owner's own requests, `CLAUDE.md` and `docs/KNOWN-GAPS.md`:
 
 - Leave the run to 60 trading days; add capital only as an agent earns it.
-- Give the research agent capital (Capital on its card) and a short list of
-  London share codes (Universe), then check its first notes after 08:05 UTC.
+- Check the research agent's first notes after 08:05 UTC on 9 Dec, and
+  whether it placed anything at 09:11.
+- First forecasts are scored around 7 Jan; the record says nothing useful
+  until 30 are scored, around February at six notes a day (?).
 - Optional: place a first My own picks trade; set up alerts
   (`ALERT_NTFY_TOPIC`).
 - Choose a broker (Alpaca: US shares in dollars; IBKR: holds pounds). Before
@@ -108,6 +126,10 @@ From the owner's own requests, `CLAUDE.md` and `docs/KNOWN-GAPS.md`:
 - Logo: Vantage's stair V first chosen with a teal step, then changed to a
   tick V with a teal block; teal rather than burgundy because deep red means
   Halt and Kill in this panel.
+- "Make it predict": built as a forecast record that scores the AI against a
+  coin toss, and a memory of its own last notes, rather than a prediction
+  engine. Prices are not predictable from news; the record shows whether
+  the AI's calls are any better than chance, and nothing trades on them.
 - "Login with Vantage" is Vantage's own Google and Apple sign-in on the same
   account, not a handover from a signed-in Vantage session, which would need
   changes in Vantage before its store review.
@@ -116,6 +138,8 @@ From the owner's own requests, `CLAUDE.md` and `docs/KNOWN-GAPS.md`:
 
 | Date | Change |
 |---|---|
+| 8 Dec | Wide three-column layout; living agent cards; "What happened" feed; research forecast record and memory |
+| 8 Dec | Research agent given £100 and six shares |
 | 8 Dec | Research keys added; site redeployed; research agent created |
 | 8 Dec | Google and Apple logos on the sign-in buttons, matching Vantage |
 | 8 Dec | Sign in with Google or Apple, on the Vantage account |

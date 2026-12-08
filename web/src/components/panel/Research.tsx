@@ -11,10 +11,11 @@
 import type { ResearchNoteView, ResearchRunView, ResearchView } from '../../lib/api';
 import { bench, benchLabel } from '../../lib/benchmark';
 import { formatPct } from '../../lib/format';
+import { aiCostUsd } from '../../lib/living';
 
 /** Rough AI cost of a run, from the model's published per-token prices. */
 export function runCostUsd(run: Pick<ResearchRunView, 'inputTokens' | 'outputTokens'>): number {
-  return (run.inputTokens * 4 + run.outputTokens * 20) / 1_000_000;
+  return aiCostUsd(run);
 }
 
 const when = (iso: string) =>
@@ -84,7 +85,7 @@ export function ResearchSection({
                 <span className="sym mono">{n.symbol}</span>
                 <span className={`act act-${n.action}`}>{actionLabel(n)}</span>
                 <span className="why">
-                  {n.confidence} confidence · {STATUS[n.status]}
+                  {n.confidence} confidence{n.beatChance !== null && ` · ${n.beatChance}% chance to beat ${benchLabel().toLowerCase()}`} · {STATUS[n.status]}
                   {n.statusReason && n.status !== 'pending' ? `: ${n.statusReason}` : ''}
                 </span>
               </div>

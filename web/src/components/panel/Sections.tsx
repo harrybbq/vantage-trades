@@ -1,3 +1,5 @@
+import { LiveStrip } from './Living';
+import type { Living } from '../../lib/living';
 import { useMemo, useState } from 'react';
 import type { ActivityItem, AgentView, ControlPanelView, PerformanceSeries, Readiness, ResearchView } from '../../lib/api';
 import { ResearchSection } from './Research';
@@ -270,7 +272,7 @@ function FragmentRow({ color, name, minor, pct }: { color: string; name: string;
 export const PROBLEM_ORDER: Record<AgentView['status'], number> = { killing: 0, halted: 1, idle: 2, running: 3, killed: 4 };
 
 export function Glance({ agents, series, colors }: { agents: AgentView[]; series: Map<string, PerformanceSeries>; colors: Map<string, string> }) {
-  const live = agents.filter((a) => a.status !== 'killed').sort((a, b) => PROBLEM_ORDER[a.status] - PROBLEM_ORDER[b.status]);
+  const live = agents.filter((a) => a.status !== 'killed').sort((a, b) => Number(isParked(a)) - Number(isParked(b)) || PROBLEM_ORDER[a.status] - PROBLEM_ORDER[b.status]);
   const all = live.flatMap((a) => series.get(a.id)?.points.flatMap((p) => [p.twrPct, p.benchPct ?? 0]) ?? []);
   const lo = Math.min(0, ...all) - 0.3;
   const hi = Math.max(0, ...all) + 0.3;
@@ -421,7 +423,7 @@ interface AgentActions {
   onKill: () => void;
 }
 
-export function AgentPanel({ agent, color, series, busy, first, research, ...act }: { agent: AgentView; color: string; series: PerformanceSeries | undefined; busy: boolean; first: boolean; research?: ResearchView } & AgentActions) {
+export function AgentPanel({ agent, color, series, busy, first, research, living, ...act }: { agent: AgentView; color: string; series: PerformanceSeries | undefined; busy: boolean; first: boolean; research?: ResearchView; living?: Living } & AgentActions) {
   const v = verdictFor(agent, series?.points ?? []);
   const alloc = BigInt(agent.allocatedMinor);
   const cap = agent.dailyLossCapPct === null ? null : (alloc * BigInt(Math.round(agent.dailyLossCapPct * 100))) / 10000n;
@@ -454,6 +456,8 @@ export function AgentPanel({ agent, color, series, busy, first, research, ...act
         )}
       </div>
 
+      {living && <LiveStrip living={living} />}
+
       {agent.status !== 'idle' && (
         <div className="a-split">
           <div>
@@ -482,51 +486,6 @@ export function AgentPanel({ agent, color, series, busy, first, research, ...act
           </ul>
         )}
       </div>
-
-      <div className="limits">
-        <div className="limit">
-          <div className="row">
-            <span>Today's loss vs daily cap (about)</span>
-            <span className="num">
-              {loss === null ? '—' : formatGBP((loss > 0n ? loss : 0n).toString())} / {cap === null ? 'none' : formatGBP(cap.toString())}
-            </span>
-          </div>
-          <LossBullet lossPence={loss} capPence={cap} />
-          <div className="sub">
-            {agent.status === 'halted'
-              ? 'Halted, so it cannot trade today. What it holds still moves with the market.'
-              : cap === null
-                ? isManual(agent)
-                  ? 'None, on purpose: a cap stops a rule from trading, and here every order is yours.'
-                  : isHold(agent)
-                  ? 'None, on purpose: it makes no decisions for a cap to stop.'
-                  : 'Nothing stops it after a bad day. Set one with Limits.'
-                : `The black tick is the cap: ${agent.dailyLossCapPct}% of the day's opening value, shown here against its allocation.`}
-          </div>
-        </div>
-        <div className="limit">
-          <div className="row">
-            <span>Invested (at cost) vs allocation</span>
-            <span className="num">
-              {formatGBP(atCost.toString())} / {formatGBP(agent.allocatedMinor)}
-            </span>
-          </div>
-          <UsedBar used={atCost} of={alloc} />
-        </div>
-        <div className="limit">
-          <div className="row">
-            <span>Largest single order allowed</span>
-            <span className="num">{formatGBP(maxOrder.toString())}</span>
-          </div>
-        </div>
-        {first && (
-          <div className="explain" style={{ marginTop: 0 }}>
-            These are its <b>limits</b>. If it loses its daily cap in a day it stops <b>trading</b> until tomorrow, but what it already holds can still fall further: the cap limits what it does, not what the market does. No single purchase can be bigger than the largest order.
-          </div>
-        )}
-      </div>
-
-      {series && <Calendar series={series} />}
 
       {agent.holdings.length > 0 ? (
         <table className="holds">
@@ -583,7 +542,56 @@ export function AgentPanel({ agent, color, series, busy, first, research, ...act
         </div>
       )}
 
+      <details className="a-more">
+        <summary>Limits, calendar{agent.strategy === 'research' ? ' and research notes' : ''}</summary>
+      <div className="limits">
+        <div className="limit">
+          <div className="row">
+            <span>Today's loss vs daily cap (about)</span>
+            <span className="num">
+              {loss === null ? '—' : formatGBP((loss > 0n ? loss : 0n).toString())} / {cap === null ? 'none' : formatGBP(cap.toString())}
+            </span>
+          </div>
+          <LossBullet lossPence={loss} capPence={cap} />
+          <div className="sub">
+            {agent.status === 'halted'
+              ? 'Halted, so it cannot trade today. What it holds still moves with the market.'
+              : cap === null
+                ? isManual(agent)
+                  ? 'None, on purpose: a cap stops a rule from trading, and here every order is yours.'
+                  : isHold(agent)
+                  ? 'None, on purpose: it makes no decisions for a cap to stop.'
+                  : 'Nothing stops it after a bad day. Set one with Limits.'
+                : `The black tick is the cap: ${agent.dailyLossCapPct}% of the day's opening value, shown here against its allocation.`}
+          </div>
+        </div>
+        <div className="limit">
+          <div className="row">
+            <span>Invested (at cost) vs allocation</span>
+            <span className="num">
+              {formatGBP(atCost.toString())} / {formatGBP(agent.allocatedMinor)}
+            </span>
+          </div>
+          <UsedBar used={atCost} of={alloc} />
+        </div>
+        <div className="limit">
+          <div className="row">
+            <span>Largest single order allowed</span>
+            <span className="num">{formatGBP(maxOrder.toString())}</span>
+          </div>
+        </div>
+        {first && (
+          <div className="explain" style={{ marginTop: 0 }}>
+            These are its <b>limits</b>. If it loses its daily cap in a day it stops <b>trading</b> until tomorrow, but what it already holds can still fall further: the cap limits what it does, not what the market does. No single purchase can be bigger than the largest order.
+          </div>
+        )}
+      </div>
+
+      {series && <Calendar series={series} />}
+
       {agent.strategy === 'research' && research && <ResearchSection agentId={agent.id} research={research} first={first} />}
+      </details>
+
 
       <div className="chip-row">
         {isManual(agent) ? (
@@ -746,7 +754,7 @@ export function Activity({ items, colors, onFind }: { items: ActivityItem[] | nu
     <>
       <div className="section-h" id="activity">
         <h2>Activity</h2>
-        <span className="sub">Trades, your actions and checks. Click a trade to find it on the chart.</span>
+        <span className="sub">Trades, research, your actions and checks. Click a trade to find it on the chart.</span>
         <div className="feed-tools">
           {(
             [
@@ -754,6 +762,7 @@ export function Activity({ items, colors, onFind }: { items: ActivityItem[] | nu
               ['fill', 'Trades'],
               ['control', 'Controls'],
               ['money', 'Money'],
+              ['research', 'Research'],
               ['check', 'Checks'],
             ] as const
           ).map(([f, label]) => (
@@ -777,7 +786,7 @@ export function Activity({ items, colors, onFind }: { items: ActivityItem[] | nu
         ) : (
           shown.map((i) => {
             const Tag = i.kind === 'fill' && i.agentId ? 'button' : 'div';
-            const glyph = i.kind === 'fill' ? (i.title.startsWith('Bought') ? '▲' : '▼') : i.kind === 'control' ? '❚❚' : i.kind === 'money' ? '£' : '✓';
+            const glyph = i.kind === 'fill' ? (i.title.startsWith('Bought') ? '▲' : '▼') : i.kind === 'control' ? '❚❚' : i.kind === 'money' ? '£' : i.kind === 'research' ? '✎' : '✓';
             return (
               <Tag key={`${i.at}${i.title}${i.agentId}`} className="ev" data-k={i.kind === 'check' ? 'recon' : i.kind} onClick={Tag === 'button' ? () => onFind(i) : undefined}>
                 <span className="when">{new Date(i.at).toLocaleString('en-GB', { weekday: 'short', hour: '2-digit', minute: '2-digit' })}</span>

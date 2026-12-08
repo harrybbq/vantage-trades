@@ -85,6 +85,44 @@ export interface ResearchRunView {
   inputTokens: number;
   outputTokens: number;
   pagesRead: number;
+  holds: number;
+  buys: number;
+  sells: number;
+}
+
+export interface ResearchWeekView {
+  agentId: string;
+  runs: number;
+  documents: number;
+  notes: number;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/** A research agent's forecasts scored against a coin toss. Display only. */
+export interface ForecastRecord {
+  agentId: string;
+  made: number;
+  scored: number;
+  calls: number;
+  cameTrue: number;
+  brier: number | null;
+  meanConfidence: number | null;
+  oldestWaitingAt: string | null;
+  minScored: number;
+  horizonDays: number;
+}
+
+export interface MemoryNote {
+  agentId: string;
+  symbol: string;
+  at: string;
+  action: 'buy' | 'sell' | 'hold';
+  sizePct: number;
+  beatChance: number | null;
+  reason: string;
+  sharePct: number | null;
+  benchPct: number | null;
 }
 
 export interface ResearchNoteView {
@@ -103,6 +141,7 @@ export interface ResearchNoteView {
   statusReason: string | null;
   movePct: number | null;
   benchMovePct: number | null;
+  beatChance: number | null;
 }
 
 export interface ResearchView {
@@ -110,6 +149,10 @@ export interface ResearchView {
   ready: { firecrawl: boolean; anthropic: boolean };
   runs: ResearchRunView[];
   notes: ResearchNoteView[];
+  /** Absent from an older server: treat as empty. */
+  week?: ResearchWeekView[];
+  forecasts?: ForecastRecord[];
+  memory?: MemoryNote[];
 }
 
 export interface CurvePoint {
@@ -194,7 +237,7 @@ export interface PerformanceResponse {
 
 export interface ActivityItem {
   at: string;
-  kind: 'fill' | 'control' | 'check' | 'money';
+  kind: 'fill' | 'control' | 'check' | 'money' | 'research';
   agentId: string | null;
   title: string;
   tags: string[];

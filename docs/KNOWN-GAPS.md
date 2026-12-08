@@ -91,6 +91,19 @@ transitions take a row lock (#14).
   watches. If Netlify's scheduler stops entirely, nothing is sent. The
   weekly summary doubles as a heartbeat: a Saturday without one means look.
 
+### Living cards and the forecast record
+
+- The countdowns on the cards follow the schedule written in
+  `web/src/lib/living.ts`, copied from the scheduled functions. If a schedule
+  changes there and not here, the cards promise the wrong time. Agent runs
+  also need `AGENTS_ENABLED`, which the panel cannot see.
+- A forecast is scored from the prices the app stores, and it stores prices
+  only for shares on a list or held. Take a share off the research agent's
+  list and its open forecasts stop getting prices, so they are never scored
+  and count as waiting for ever.
+- Bank holidays are not known: "20 trading days" is 20 days with a price,
+  which is right, but the "first scored around" date counts weekdays.
+
 ## Left out of the redesign on purpose
 
 - **The "bad day in £" estimate** from the mockup needs about 60 days of
