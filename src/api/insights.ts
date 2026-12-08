@@ -28,11 +28,16 @@ export interface Readiness {
 }
 
 export async function readiness(tx: Sql, now = new Date()): Promise<Readiness> {
-  // The record starts at the first trade. Counting from the first snapshot
-  // ticked "60 trading days" and "20 clean nights" for a fund that had never
-  // held anything — months of an empty ledger agreeing with an empty broker.
+  // The record starts the day money was first given to an agent, which is
+  // also when each agent's own record and its index-fund comparison start, so
+  // the panel shows one day count rather than two. Counting from the first
+  // snapshot ticked "60 trading days" and "20 clean nights" for a fund that
+  // had never held anything — months of an empty ledger agreeing with an
+  // empty broker. An agent holding cash is not empty: cash against the index
+  // fund is a real result, and usually a losing one.
   const first = await tx.query<{ day: string | null }>(
-    `select min((filled_at at time zone 'UTC')::date)::text as day from ledger.fills`,
+    `select min((occurred_at at time zone 'UTC')::date)::text as day
+       from ledger.journal_entries where kind = 'allocation'`,
   );
   const firstDay = first.rows[0]?.day ?? null;
 

@@ -70,6 +70,8 @@ export interface ControlPanelView {
   benchmarkSymbol: string;
   benchmarkName: string;
   research: ResearchView;
+  /** The close the figures are valued at. Usually the previous trading day. */
+  pricesAsOf: string | null;
 }
 
 export interface ResearchRunView {

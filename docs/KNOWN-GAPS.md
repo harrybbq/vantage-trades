@@ -43,6 +43,12 @@ transitions take a row lock (#14).
 
 ## Smaller
 
+- **Figures run a trading day behind.** The free price feed publishes a
+  close the next morning, so each night's check values holdings at the
+  previous trading day's close (seen live: the 7 Dec check used 4 Dec's).
+  The agent and the index-fund comparison lag equally, so leads are fair, but
+  "today" is really the last close that arrived. The summary at the top says
+  which close the figures use.
 - **Per-holding price age is not shown (#10).** A holding with no price shows
   as unknown, but one priced three days ago looks the same as one priced this
   morning. The banner catches a missed nightly check, not one old mark.

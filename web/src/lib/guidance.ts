@@ -248,9 +248,14 @@ export function nextStep(view: ControlPanelView, integrity: IntegrityState): Nex
       steps: ['If you halted it over something now fixed, Resume.', 'If you have lost confidence in the strategy, Kill it.'],
     };
   }
-  const broke = live.find((a) => a.status === 'idle' && BigInt(a.allocatedMinor) <= 0n);
+  // Once the run has begun, an agent left with no money from before it is set
+  // aside, not a job: nagging to fund it would push money at a test agent the
+  // owner never chose to use. One added after the run began is still set up.
+  const runStart = live.filter((a) => a.status === 'running' && a.startedAt).map((a) => a.startedAt!).sort()[0];
+  const parked = (a: AgentView) => runStart !== undefined && a.status === 'idle' && BigInt(a.allocatedMinor) <= 0n && a.createdAt < runStart;
+  const broke = live.find((a) => a.status === 'idle' && BigInt(a.allocatedMinor) <= 0n && !parked(a));
   if (broke) return { title: `Give ${broke.name} some capital`, why: 'It cannot buy anything without a budget. Use Capital on its card; the dialog suggests a sensible size.' };
-  const listless = live.find((a) => a.universe.length === 0 && !isManual(a));
+  const listless = live.find((a) => a.universe.length === 0 && !isManual(a) && !parked(a));
   if (listless) return { title: `Choose what ${listless.name} may trade`, why: 'With an empty share list it cannot open anything. Use Universe on its card.' };
   const reader = live.find((a) => a.strategy === 'research');
   const r = view.research;
@@ -265,7 +270,7 @@ export function nextStep(view: ControlPanelView, integrity: IntegrityState): Nex
       ],
     };
   }
-  const ready = live.find((a) => a.status === 'idle');
+  const ready = live.find((a) => a.status === 'idle' && !parked(a));
   if (ready) {
     return {
       title: `Start ${ready.name}`,

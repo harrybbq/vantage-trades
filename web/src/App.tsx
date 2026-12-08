@@ -17,6 +17,7 @@ import { Activity, AgentPanel, agentColors, AlertsCard, Banner, Coach, FundSumma
 import { integrityOf, leadSummary, nextStep } from './lib/guidance';
 import { bench, benchSymbol, setBenchmark } from './lib/benchmark';
 import { authConfigured, currentSession, onAuthChange, signOut } from './lib/auth';
+import { AtAGlance } from './components/panel/AtAGlance';
 import './panel.css';
 
 type Dialog =
@@ -282,14 +283,30 @@ function ControlPanel() {
           </div>
         )}
 
-        <Banner
-          state={integrity}
-          busy={busy}
-          onCheck={() => void run(() => api.reconcileNow())}
-          onHistory={() => document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' })}
+        {/* A problem with the books outranks everything, so it sits above the
+            summary. When they match, the summary's first tile says so. */}
+        {integrity.level !== 'clean' && (
+          <Banner
+            state={integrity}
+            busy={busy}
+            onCheck={() => void run(() => api.reconcileNow())}
+            onHistory={() => document.getElementById('activity')?.scrollIntoView({ behavior: 'smooth' })}
+          />
+        )}
+
+        <AtAGlance
+          view={view}
+          readiness={perf?.readiness ?? null}
+          series={seriesById}
+          colors={colors}
+          integrity={integrity}
+          next={next}
+          onNext={() => document.getElementById('next-step')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
         />
 
-        <Coach view={view} readiness={perf?.readiness ?? null} next={next} />
+        <div id="next-step">
+          <Coach view={view} readiness={perf?.readiness ?? null} next={next} />
+        </div>
 
         <FundSummary view={view} colors={colors} onFunds={() => setDialog({ kind: 'funds' })} />
 

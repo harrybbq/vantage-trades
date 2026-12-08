@@ -23,7 +23,7 @@ import { controlPanelView, type ControlPanelView } from './view.js';
 import { PaperBroker } from '../broker/paper.js';
 import { usingPaperBroker } from '../broker/config.js';
 import { runDailyReconcile } from '../jobs/daily-reconcile.js';
-import { refreshPrices, priceSymbol } from '../market/feed.js';
+import { refreshPrices, priceSymbol, checkSymbol } from '../market/feed.js';
 import { placeManualOrder, ManualOrderRefused, type ManualDeps, type ManualOrderInput } from '../pipeline/manual.js';
 import { parseQty } from '../money.js';
 
@@ -372,9 +372,20 @@ export async function doKill(
 export async function doAddSymbol(
   input: { agentId: unknown; symbol: unknown },
   actor: string,
+  deps: { check: typeof checkSymbol } = { check: (symbol) => checkSymbol(symbol) },
 ): Promise<ControlPanelView> {
   const agentId = checkAgentId(input.agentId);
   if (typeof input.symbol !== 'string') throw new ValidationError('symbol is required');
+  const code = input.symbol.trim().toUpperCase();
+  if (!/^[A-Z0-9.]{1,12}$/.test(code)) throw new ValidationError(`"${input.symbol}" is not a share code`);
+
+  const checked = await deps.check(code);
+  if (!checked.ok) {
+    throw new ValidationError(
+      `${code} could not be priced, so it was not added: ${checked.reason}. ` +
+        'Only London-listed shares priced in pounds or pence can be traded here. Check the code on a share-price site.',
+    );
+  }
 
   return inTransaction(async (tx) => {
     await addToUniverse(tx, agentId, input.symbol as string, actor);

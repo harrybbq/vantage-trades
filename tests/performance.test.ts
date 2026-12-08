@@ -202,12 +202,12 @@ describe('the read models, against the ledger', () => {
          values ($1, $1, 0, 0, 0, ${status === 'ok' ? '0' : 'null'}, 0, ${status === 'ok' ? '0' : 'null'}, $2)`,
         [iso, status],
       );
-    // The record starts at the first trade, here the Friday before.
+    // The record starts when an agent is first given money, here the Friday before.
     await inTransaction(async (tx) => {
-      await fundedAgent(tx, 'momentum-1', '1000.00');
-      await trade(tx, 'momentum-1', 'buy', 'AAPL', '1', '100.00');
+      await recordDeposit(tx, parseMoney('1000.00'), new Date('2026-09-25T09:00:00Z'), 'in');
+      await newAgent(tx, 'momentum-1');
+      await allocate(tx, 'momentum-1', parseMoney('1000.00'), new Date('2026-09-25T09:00:00Z'));
     });
-    await getPool().query(`update ledger.fills set filled_at = '2026-09-25T10:00:00Z'`);
 
     // Mon–Thu clean, Fri clean then an error that same evening: Friday counts
     // as an error night, and the streak stops before it.

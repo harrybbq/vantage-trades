@@ -43,6 +43,7 @@ export function view(over: Partial<ControlPanelView> = {}): ControlPanelView {
     benchmarkSymbol: 'VWRP',
     benchmarkName: 'World index fund',
     research: { ready: { firecrawl: true, anthropic: true }, runs: [], notes: [] },
+    pricesAsOf: '2026-10-02T16:35:00.000Z',
     ...over,
   };
 }

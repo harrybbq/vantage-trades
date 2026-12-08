@@ -122,6 +122,12 @@ export interface ControlPanelView {
   /** Research agents' latest runs and notes, and whether research is set up. */
   research: ResearchView;
   /**
+   * The close the figures are valued at: the oldest latest price among what is
+   * held and the benchmark. Prices arrive the morning after a close, so this
+   * is usually the previous trading day, and the panel says so.
+   */
+  pricesAsOf: string | null;
+  /**
    * Something the owner needs to read about the action that produced this
    * view — a kill that could not finish, say. Present only on the response
    * to that action.
@@ -316,5 +322,18 @@ export async function controlPanelView(tx: Sql, asOf = new Date()): Promise<Cont
     benchmarkSymbol: benchmarkSymbol().toUpperCase(),
     benchmarkName: benchmarkName(),
     research: await researchView(tx),
+    pricesAsOf: await pricesAsOf(tx),
   };
+}
+
+async function pricesAsOf(tx: Sql): Promise<string | null> {
+  const r = await tx.query<{ as_of: Date | null }>(
+    `select min(latest) as as_of from (
+       select max(m.as_of) as latest from ledger.marks m
+        where m.symbol in (select symbol from ledger.agent_positions union select $1::text)
+        group by m.symbol
+     ) per_symbol`,
+    [benchmarkSymbol().toUpperCase()],
+  );
+  return r.rows[0]?.as_of?.toISOString() ?? null;
 }

@@ -14,7 +14,7 @@ import { inTransaction } from '../db.js';
 import { PaperBroker } from '../broker/paper.js';
 import { usingPaperBroker } from '../broker/config.js';
 import { benchmarkSymbol } from '../ledger/snapshots.js';
-import { fetchQuotes, type CurrencyBook, type FeedQuote, type FetchOptions } from './quotes.js';
+import { apiKey, fetchQuotes, type CurrencyBook, type FeedQuote, type FetchOptions } from './quotes.js';
 
 export interface RefreshResult {
   priced: number;
@@ -172,6 +172,29 @@ export async function refreshPrices(
   });
 
   return { priced: accepted.length, rejected, symbols, skipped, requests };
+}
+
+/**
+ * Whether a share code the owner typed can be priced, before it goes on a list.
+ *
+ * A misspelt code used to sit on a list for months, unpriced, spending one of
+ * the day's 25 price requests every morning and never able to trade. Asking
+ * once when it is added catches that at the moment it is typed. Only a code
+ * the feed positively cannot price is refused; with no feed configured, or a
+ * live broker, nothing here can tell, so it is let through.
+ */
+export async function checkSymbol(
+  symbol: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<{ ok: true; priced: boolean } | { ok: false; reason: string }> {
+  if (!usingPaperBroker() || !apiKey()) return { ok: true, priced: false };
+  const known = await inTransaction(async (tx) => {
+    const r = await tx.query('select 1 from paper.market_prices where symbol = $1', [symbol.toUpperCase()]);
+    return (r.rowCount ?? 0) > 0;
+  });
+  if (known) return { ok: true, priced: true };
+  const result = await priceSymbol(symbol, fetchImpl);
+  return result.priced ? { ok: true, priced: true } : { ok: false, reason: result.reason ?? 'the price feed returned nothing' };
 }
 
 /**

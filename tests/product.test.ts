@@ -188,16 +188,18 @@ describe('the real-money checklist', () => {
     expect(r.cleanStreak).toBe(0);
   });
 
-  it('starts counting at the first trade', async () => {
+  it('starts counting the day money is first given to an agent', async () => {
     for (const d of ['2026-09-28', '2026-09-29', '2026-09-30', '2026-10-01', '2026-10-02']) {
       await night(`${d}T22:37:00Z`);
       await fundDay(d);
     }
+    // Money in the pool alone starts nothing; giving it to an agent does,
+    // because that is when the agent's own record and comparison begin.
     await inTransaction(async (tx) => {
-      await fundedAgent(tx, 'momentum-1', '1000.00');
-      await trade(tx, 'momentum-1', 'buy', 'AAPL', '1', '100.00');
+      await recordDeposit(tx, parseMoney('1000.00'), new Date('2026-09-28T09:00:00Z'), 'in');
+      await createAgent(tx, { id: 'momentum-1', name: 'Momentum' });
+      await allocate(tx, 'momentum-1', parseMoney('1000.00'), new Date('2026-09-30T09:00:00Z'));
     });
-    await getPool().query(`update ledger.fills set filled_at = '2026-09-30T10:00:00Z'`);
 
     const r = await inTransaction((tx) => readiness(tx, new Date('2026-10-03T10:00:00Z')));
     expect(r.tradingDays).toBe(3);
@@ -281,5 +283,35 @@ describe('the weekly summary', () => {
     expect(digest?.body).toMatch(/momentum-1 is halted/);
     expect(digest?.body).toMatch(/never been checked/);
     expect(digest?.body).toMatch(/Paper money/);
+  });
+});
+
+describe('a share code is checked when it is added to a list', () => {
+  beforeEach(resetData);
+
+  it('refuses a code the feed cannot price, and adds one it can', async () => {
+    const { doAddSymbol } = await import('../src/api/actions.js');
+    await inTransaction((tx) => createAgent(tx, { id: 'momentum-1', name: 'Momentum' }));
+    const check = async (symbol: string) =>
+      symbol === 'APPL' ? ({ ok: false, reason: 'no such listing' } as const) : ({ ok: true, priced: true } as const);
+
+    await expect(doAddSymbol({ agentId: 'momentum-1', symbol: 'appl' }, 'owner', { check })).rejects.toThrow(
+      /APPL could not be priced, so it was not added: no such listing\. Only London-listed shares/,
+    );
+    const view = await doAddSymbol({ agentId: 'momentum-1', symbol: 'azn' }, 'owner', { check });
+    expect(view.agents.find((a) => a.id === 'momentum-1')?.universe).toEqual(['AZN']);
+  });
+
+  it('says which close the figures are valued at: the oldest price in use', async () => {
+    const { controlPanelView } = await import('../src/api/view.js');
+    await inTransaction(async (tx) => {
+      await fundedAgent(tx, 'momentum-1', '1000.00');
+      await trade(tx, 'momentum-1', 'buy', 'AAPL', '1', '100.00');
+    });
+    await getPool().query(`insert into ledger.marks (symbol, as_of, price_minor, source) values
+      ('AAPL', '2026-12-04T16:35:00Z', 10000, 'test'), ('AAPL', '2026-12-07T16:35:00Z', 10100, 'test'),
+      ('VWRP', '2026-12-07T16:35:00Z', 13902, 'test'), ('MSFT', '2026-12-08T16:35:00Z', 1, 'test')`);
+    const view = await inTransaction((tx) => controlPanelView(tx));
+    expect(view.pricesAsOf).toBe('2026-12-07T16:35:00.000Z');
   });
 });

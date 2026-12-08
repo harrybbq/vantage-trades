@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react';
 import type { ActivityItem, AgentView, ControlPanelView, PerformanceSeries, Readiness, ResearchView } from '../../lib/api';
 import { ResearchSection } from './Research';
+import { isParked } from '../../lib/glance';
 import { dirOf, formatDay, formatGBP, formatPctArrow, formatPp, formatQtyShort, formatSigned, signOf } from '../../lib/format';
 import { bench, benchLabel, benchShort, benchSymbol } from '../../lib/benchmark';
 import {
@@ -288,7 +289,10 @@ export function Glance({ agents, series, colors }: { agents: AgentView[]; series
       {live.map((a) => {
         const s = series.get(a.id);
         const v = verdictFor(a, s?.points ?? []);
-        const lead = leadSummary(s?.points ?? []);
+        // A parked agent has no record, only a line of zeros; the index fund
+        // agent is the benchmark, and its gap to itself is just buying costs.
+        const parked = isParked(a);
+        const lead = parked ? null : leadSummary(s?.points ?? []);
         const cap = a.dailyLossCapPct === null ? null : (BigInt(a.allocatedMinor) * BigInt(Math.round(a.dailyLossCapPct * 100))) / 10000n;
         const loss = a.todayMinor === null ? null : -BigInt(a.todayMinor);
         return (
@@ -315,11 +319,11 @@ export function Glance({ agents, series, colors }: { agents: AgentView[]; series
               <small>{formatPctArrow(a.pnlPctToday)}</small>
             </div>
             <div className="g-r">
-              {lead ? <span className={dirOf(lead.leadPp)}>{formatPp(lead.leadPp)}</span> : '—'}
-              <small>{lead ? (lead.inside ? 'inside luck band' : 'outside luck band') : 'no record yet'}</small>
+              {isHold(a) ? <span className="why">the benchmark</span> : lead ? <span className={dirOf(lead.leadPp)}>{formatPp(lead.leadPp)}</span> : '—'}
+              <small>{isHold(a) ? 'costs only' : lead ? (lead.inside ? 'inside luck band' : 'outside luck band') : parked ? 'parked' : 'no record yet'}</small>
             </div>
             <div>
-              <Spark series={s} color={colors.get(a.id)!} lo={lo} hi={hi} />
+              {parked ? <span className="why">—</span> : <Spark series={s} color={colors.get(a.id)!} lo={lo} hi={hi} />}
             </div>
             <div className="limit">
               <div className="row">
