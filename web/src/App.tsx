@@ -19,6 +19,7 @@ import { bench, benchSymbol, setBenchmark } from './lib/benchmark';
 import { authConfigured, currentSession, onAuthChange, signOut } from './lib/auth';
 import { AtAGlance } from './components/panel/AtAGlance';
 import { ProfitBars } from './components/panel/ProfitBars';
+import { Mark } from './components/Mark';
 import './panel.css';
 
 type Dialog =
@@ -232,9 +233,7 @@ function ControlPanel() {
       <header className="top">
         <div className="wrap">
           <div className="brand">
-            <div className="v-mark" aria-hidden="true">
-              V
-            </div>
+            <Mark size={30} />
             <h1>Vantage: Trades</h1>
             <span className="paper" title="No real money can move. Orders go to the paper broker.">
               PAPER

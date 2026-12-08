@@ -1,44 +1,46 @@
 # The Vantage mark, extended
 
-`Vantage: Trades` is a sibling of Vantage, not a separate brand, so the mark is
-the parent's with two variables changed.
+`Vantage: Trades` is a sibling of Vantage, not a separate brand, so its mark
+is the parent's with one colour changed.
 
-## What is constant
+## The family (since Vantage's new identity, 8 Dec 2026)
 
-- the dark tile (`#101014`), rounded at 22% of its width
-- the emerald serif **V** (`#4dc485`) — the same letterform and proportions
-- a rule beneath it
+- a **cream** tile (`#F3EBDD`), rounded at 22.5% of its width, with a faint
+  green edge so it holds on a cream page
+- the mark in **phthalo green** (`#123524`)
+- a **square block** at the mark's top right, in a second colour
 
-## What varies per app
-
-| App | Rule colour | Letter |
+| App | Mark | Block |
 |---|---|---|
-| Vantage | `#c8970a` gold | none |
-| Vantage: Trades | `#2bb6cc` teal | T |
-| Vantage: Home | `#9b7bd4` violet | H |
+| Vantage | the stair V | burgundy `#800020` |
+| Vantage: Trades | the tick V | teal `#0f7c8c` |
 
-A new sibling is two values, not a new logo, and they still read as one family
-sitting next to each other on a home screen.
+## Why a tick, and why teal
 
-## Two sizes, not one
+The tick is a V whose right arm rises past the left, towards the block: the
+letter, and a line going up. The block keeps it in the family; a plain tick
+read as "task done" before it read as a V.
 
-- **`vantage-trades.svg`** — the full mark, V with a small serif T. Use at
-  32px and above.
-- **`vantage-trades-icon.svg`** — V and rule only. Use at 32px and below:
-  favicons, tab strips, notification badges.
+Burgundy was not used because in the trading panel a deep red already means
+"Halt all" and "Kill", and a brand colour that matches the stop button blurs
+both. Teal is the colour Trades already used in the family, and it stays
+distinct from the green for colour-blind readers. (Vantage's burgundy block
+and green V differ by a ΔE of 1.5 under protanopia, so a red-green colour-blind
+reader sees one colour there.)
 
-The letter is dropped deliberately rather than scaled down. Below about 32px a
-superscript T is three or four pixels and reads as dirt on the V; the rule
-colour is what actually distinguishes the siblings at that size, and it holds
-all the way down to 16px.
+## One drawing, every size
+
+The tick and block hold down to a 20px browser tab, so there is no separate
+small version. `vantage-trades-icon.svg` is kept, identical, for anything that
+links to it.
 
 ## Files
 
-Paths, not text. A logo has to render identically everywhere, and text depends
-on the face being installed. Regenerate with:
+Shapes, not text, so the mark renders identically everywhere. Regenerate
+with:
 
 ```bash
 node scripts/build-brand.mjs
 ```
 
-Edit the generator, never the SVGs — they are output.
+Edit the generator, never the SVGs: they are output.

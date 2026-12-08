@@ -2,79 +2,57 @@
 /**
  * Generate the Vantage: Trades marks.
  *
- * The V is drawn as paths rather than set in a font: a logo must render
- * identically everywhere, and text depends on a face being installed.
+ * The family, since Vantage's new identity (8 Dec 2026): a cream tile, a mark
+ * in phthalo green, and a square block at its top right in a second colour.
+ * Vantage's mark is the stair V with a burgundy block. A sibling keeps the
+ * tile, the green and the block, and changes the block's colour, so they read
+ * as one family side by side on a home screen.
  *
- * The family works like this — the V, the dark tile and the rule beneath are
- * constant across every Vantage app. What varies is the rule's colour and the
- * small serif letter beside the V. That way a new sibling is two values, not a
- * new logo, and they all read as one family at a glance.
+ * Trades draws its V as a tick: a short left arm and a long right arm rising
+ * towards the block, which is teal. Burgundy was not used because in the
+ * trading panel a deep red already means "Halt all" and "Kill". Teal is the
+ * colour Trades already used for its family mark, and the tick and block stay
+ * apart for colour-blind readers (Vantage's burgundy and green do not).
+ *
+ * Drawn as shapes rather than text, so it renders the same everywhere. The
+ * same artwork serves every size: at 20px the tick and block still read.
+ *
+ * Edit this, never the SVGs; they are output.
  */
 
 import { writeFileSync, mkdirSync } from 'node:fs';
 
-const DARK = '#101014';
-const EM = '#4dc485';
-const ACCENT = { vantage: '#c8970a', trades: '#2bb6cc', home: '#9b7bd4' };
+const CREAM = '#F3EBDD';
+const PHTHALO = '#123524';
+const BLOCK = { trades: '#0f7c8c' };
 
-/** High-contrast serif V: thick left stroke, hairline right, bracketed serifs. */
-function V(col, cx, cy, s) {
-  const P = (x, y) => `${(cx + (x - 256) * s).toFixed(1)},${(cy + (y - 250) * s).toFixed(1)}`;
-  return `  <g fill="${col}">
-    <path d="M ${P(176, 170)} L ${P(249, 356)} L ${P(263, 356)} L ${P(340, 170)} L ${P(328, 170)} L ${P(257, 314)} L ${P(220, 170)} Z"/>
-    <path d="M ${P(146, 159)} C ${P(160, 159)} ${P(168, 163)} ${P(172, 170)} L ${P(224, 170)} C ${P(228, 163)} ${P(236, 159)} ${P(250, 159)} L ${P(250, 150)} L ${P(146, 150)} Z"/>
-    <path d="M ${P(306, 159)} C ${P(318, 159)} ${P(324, 163)} ${P(326, 170)} L ${P(342, 170)} C ${P(345, 163)} ${P(352, 159)} ${P(366, 159)} L ${P(366, 150)} L ${P(306, 150)} Z"/>
-  </g>`;
-}
+/** The tick: a short left arm down to the base, a long right arm up towards the block. */
+const TICK = '11,29 24.5,47 41,24.5';
 
-/** Sub-brand letter, same serif skeleton as the V. */
-function letter(glyph, col, cx, cy, s) {
-  const P = (x, y) => `${(cx + x * s).toFixed(1)},${(cy + y * s).toFixed(1)}`;
-  const box = (a, b, c, d) => `<path d="M ${P(a, b)} L ${P(c, b)} L ${P(c, d)} L ${P(a, d)} Z"/>`;
-  const parts =
-    glyph === 'T'
-      ? [box(-38, -36, 38, -22), box(-9, -22, 9, 30), box(-24, 30, 24, 44)]
-      : [
-          box(-34, -36, -16, 44), box(16, -36, 34, 44), box(-16, -8, 16, 6),
-          box(-44, -36, -6, -26), box(6, -36, 44, -26),
-          box(-44, 34, -6, 44), box(6, 34, 44, 44),
-        ];
-  return `  <g fill="${col}">\n    ${parts.join('\n    ')}\n  </g>`;
-}
-
-const rule = (cx, y, w, col) =>
-  `  <rect x="${cx - w / 2}" y="${y}" width="${w}" height="13" rx="2.5" fill="${col}"/>`;
-
-const svg = (title, inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="${title}">
+const svg = (title, block) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="${title}">
   <title>${title}</title>
-  <rect width="512" height="512" rx="112" fill="${DARK}"/>
-${inner}
+  <rect width="64" height="64" rx="14.4" fill="${CREAM}"/>
+  <rect x="0.5" y="0.5" width="63" height="63" rx="13.9" fill="none" stroke="${PHTHALO}" stroke-opacity="0.16"/>
+  <polyline points="${TICK}" fill="none" stroke="${PHTHALO}" stroke-width="10" stroke-linejoin="round" stroke-linecap="butt"/>
+  <rect x="41" y="10" width="13" height="13" rx="2.2" fill="${block}"/>
 </svg>
 `;
-
-const full = (accent, glyph, title) =>
-  svg(title, [V(EM, 228, 248, 0.88), letter(glyph, EM, 364, 212, 0.58), rule(256, 388, 116, accent)].join('\n'));
-
-const compact = (accent, title) =>
-  svg(title, [V(EM, 256, 246, 1), rule(256, 388, 116, accent)].join('\n'));
 
 mkdirSync('brand', { recursive: true });
 mkdirSync('web/public', { recursive: true });
 
-const tradesFull = full(ACCENT.trades, 'T', 'Vantage: Trades');
-// No letter below ~32px: it turns to mush, and the rule colour is what
-// actually distinguishes the siblings at that size.
-const tradesIcon = compact(ACCENT.trades, 'Vantage: Trades');
+const trades = svg('Vantage: Trades', BLOCK.trades);
 
 const files = {
-  'brand/vantage-trades.svg': tradesFull,
-  'brand/vantage-trades-icon.svg': tradesIcon,
-  'brand/vantage-home.svg': full(ACCENT.home, 'H', 'Vantage: Home'),
+  'brand/vantage-trades.svg': trades,
+  // Kept as its own file for anything that links to it; the mark no longer
+  // needs a separate small version.
+  'brand/vantage-trades-icon.svg': trades,
 
   // The app's copies are written from here rather than copied by hand, so the
   // favicon cannot quietly fall behind the mark it is supposed to be.
-  'web/public/logo.svg': tradesFull,
-  'web/public/favicon.svg': tradesIcon,
+  'web/public/logo.svg': trades,
+  'web/public/favicon.svg': trades,
 };
 
 for (const [path, content] of Object.entries(files)) {

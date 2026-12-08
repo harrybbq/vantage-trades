@@ -87,7 +87,7 @@
 .vt .top { position: sticky; top: 0; z-index: 20; background: color-mix(in srgb, var(--bg) 88%, transparent); backdrop-filter: blur(10px); border-bottom: 1px solid var(--border-lt); }
 .vt .top .wrap { display: flex; align-items: center; gap: 10px; padding-top: 12px; padding-bottom: 12px; }
 .vt .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
-.vt .v-mark { width: 30px; height: 30px; border-radius: 9px; background: var(--em); display: grid; place-items: center; color: #fff; font: 700 15px var(--display); flex: none; }
+.vt .brand .mark { flex: none; display: block; }
 .vt .brand h1 { margin: 0; font: 700 19px/1 var(--display); white-space: nowrap; }
 .vt .paper { font: 600 10.5px/1 var(--body); letter-spacing: .12em; color: var(--paper); background: var(--paper-bg); border: 1px solid color-mix(in srgb, var(--paper) 35%, transparent); padding: 4px 7px; border-radius: 5px; }
 .vt .btn { border: 1px solid var(--border); background: var(--raised); border-radius: 9px; padding: 7px 12px; font-size: 13.5px; font-weight: 500; white-space: nowrap; }
@@ -442,3 +442,12 @@
 .vt .dbd-table table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
 .vt .dbd-table th, .vt .dbd-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border-lt); }
 .vt .dbd-table td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+
+/* Phone header: the PAPER badge says no real money moves, so it must never be
+   covered. Below 480px the controls take a second row rather than overlapping. */
+@media (max-width: 480px) {
+  .vt .top .wrap { flex-wrap: wrap; row-gap: 8px; }
+  .vt .top .wrap .spacer { display: none; }
+  .vt .top .wrap > .brand { flex: 1 1 100%; }
+  .vt .top .wrap > .btn:first-of-type { margin-left: auto; }
+}
