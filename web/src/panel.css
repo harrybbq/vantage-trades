@@ -18,6 +18,7 @@
   /* P/L is a diverging pair: blue ahead, orange behind. Always with a sign and arrow. */
   --gain: #1f5fa8; --gain-fill: rgba(31,95,168,.16);
   --loss: #b4510f; --loss-fill: rgba(180,81,15,.16);
+  --bar-gain: #1f5fa8; --bar-loss: #b4510f;
   --halt: #8a6a10; --halt-bg: rgba(200,151,10,.14);
   --danger: #a3253a; --on-danger: #fff;
   --paper: #5b4a8a; --paper-bg: rgba(91,74,138,.10);
@@ -38,6 +39,7 @@
     --border: #36322c; --border-lt: #2c2925;
     --gain: #79aef0; --gain-fill: rgba(121,174,240,.18);
     --loss: #f0955a; --loss-fill: rgba(240,149,90,.18);
+    --bar-gain: #5f9ae6; --bar-loss: #e07f43;
     --halt: #e3b53e; --halt-bg: rgba(227,181,62,.13);
     --danger: #e0707f; --on-danger: #2b1a17;
     --paper: #b4a4e6; --paper-bg: rgba(180,164,230,.12);
@@ -54,6 +56,7 @@
   --border: #36322c; --border-lt: #2c2925;
   --gain: #79aef0; --gain-fill: rgba(121,174,240,.18);
   --loss: #f0955a; --loss-fill: rgba(240,149,90,.18);
+  --bar-gain: #5f9ae6; --bar-loss: #e07f43;
   --halt: #e3b53e; --halt-bg: rgba(227,181,62,.13);
   --danger: #e0707f; --on-danger: #2b1a17;
   --paper: #b4a4e6; --paper-bg: rgba(180,164,230,.12);
@@ -411,3 +414,31 @@
   .vt .ag-row > :nth-child(4) { grid-area: vs; }
   .vt .ag-row > :nth-child(5) { grid-area: doing; color: var(--mid); align-self: start; padding-left: 20px; }
 }
+
+/* Gain or loss, day by day / week by week */
+.vt .dbd { display: grid; gap: 10px; margin-top: 16px; }
+.vt .dbd-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; }
+.vt .dbd-head h2 { margin: 0; font: 700 20px var(--display); }
+.vt .dbd-latest { opacity: 0.55; }
+.vt .dbd-sum { margin: 4px 0 0; font-size: 14px; }
+.vt .dbd-sum b { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+.vt .dbd-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.vt .dbd-controls select { font: inherit; font-size: 13px; padding: 4px 8px; border-radius: 8px; border: 1px solid var(--border); background: var(--raised); color: var(--text); }
+.vt .dbd-plot { position: relative; }
+.vt .dbd-plot svg { width: 100%; height: auto; display: block; overflow: visible; }
+.vt .dbd-up { fill: var(--bar-gain); }
+.vt .dbd-down { fill: var(--bar-loss); }
+.vt .dbd-level { stroke: var(--mid); stroke-width: 2; }
+.vt .dbd-grid { stroke: var(--border-lt); stroke-width: 1; }
+.vt .dbd-zero { stroke: var(--mid); stroke-width: 1; }
+.vt .dbd-tick { font-size: 11px; fill: var(--muted); font-family: var(--mono); }
+.vt .dbd-val { font-size: 11.5px; fill: var(--text); font-family: var(--mono); font-weight: 600; }
+.vt .dbd-gapmark { font-size: 10px; fill: var(--muted); }
+.vt .dbd-hit { fill: transparent; cursor: default; outline: none; }
+.vt .dbd-hit:focus-visible { stroke: var(--em); stroke-width: 2; }
+.vt .dbd-tip { position: absolute; top: 0; background: var(--raised); border: 1px solid var(--border); border-radius: 10px; padding: 7px 10px; display: grid; gap: 2px; font-size: 12.5px; box-shadow: var(--shadow); pointer-events: none; white-space: nowrap; z-index: 2; }
+.vt .dbd-tip b { font-family: var(--mono); font-size: 15px; }
+.vt .dbd-table summary { cursor: pointer; font-size: 13px; color: var(--mid); }
+.vt .dbd-table table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 6px; }
+.vt .dbd-table th, .vt .dbd-table td { text-align: left; padding: 4px 6px; border-bottom: 1px solid var(--border-lt); }
+.vt .dbd-table td.num { font-family: var(--mono); font-variant-numeric: tabular-nums; }

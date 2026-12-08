@@ -18,6 +18,7 @@ import { integrityOf, leadSummary, nextStep } from './lib/guidance';
 import { bench, benchSymbol, setBenchmark } from './lib/benchmark';
 import { authConfigured, currentSession, onAuthChange, signOut } from './lib/auth';
 import { AtAGlance } from './components/panel/AtAGlance';
+import { ProfitBars } from './components/panel/ProfitBars';
 import './panel.css';
 
 type Dialog =
@@ -303,6 +304,8 @@ function ControlPanel() {
           next={next}
           onNext={() => document.getElementById('next-step')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}
         />
+
+        <ProfitBars fund={perf?.performance.fund} agents={perf?.performance.agents ?? []} views={view.agents} fundToday={view.todayMinor} />
 
         <div id="next-step">
           <Coach view={view} readiness={perf?.readiness ?? null} next={next} />
