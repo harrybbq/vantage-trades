@@ -48,8 +48,10 @@ As of 8 Dec 2026, valued at the 7 Dec close:
 - Day 5 of 60 trading days; verdicts around late February.
 - Ledger and broker matched every weeknight since the run began.
 - `momentum-1` (moving-average rule) is parked: no money, empty share list.
-- AI research agent: built, not created; its two keys are not confirmed in
-  Netlify (?).
+- AI research agent: created and started on 8 Dec, with no capital and no
+  share list yet; both research keys added in Netlify (8 Dec) and the site
+  redeployed. First research run due 08:05 UTC the next weekday once it has
+  shares to read.
 - Alerts: not confirmed set up (?).
 
 ## What's built and working
@@ -77,9 +79,10 @@ As of 8 Dec 2026, valued at the 7 Dec close:
 From the owner's own requests, `CLAUDE.md` and `docs/KNOWN-GAPS.md`:
 
 - Leave the run to 60 trading days; add capital only as an agent earns it.
-- Optional: place a first My own picks trade; create the AI research agent
-  once `FIRECRAWL_API_KEY` and `ANTHROPIC_API_KEY` are in Netlify; set up
-  alerts (`ALERT_NTFY_TOPIC`).
+- Give the research agent capital (Capital on its card) and a short list of
+  London share codes (Universe), then check its first notes after 08:05 UTC.
+- Optional: place a first My own picks trade; set up alerts
+  (`ALERT_NTFY_TOPIC`).
 - Choose a broker (Alpaca: US shares in dollars; IBKR: holds pounds). Before
   any real money: a live broker adapter, broker-side limits, whole-share
   fills and the broker's real costs.
@@ -113,6 +116,7 @@ From the owner's own requests, `CLAUDE.md` and `docs/KNOWN-GAPS.md`:
 
 | Date | Change |
 |---|---|
+| 8 Dec | Research keys added; site redeployed; research agent created |
 | 8 Dec | Google and Apple logos on the sign-in buttons, matching Vantage |
 | 8 Dec | Sign in with Google or Apple, on the Vantage account |
 | 8 Dec | New identity: tick V with a teal block |
