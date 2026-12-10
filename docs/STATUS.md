@@ -5,7 +5,7 @@ live_url: https://vantagetrader.netlify.app
 status: paper-trading
 paper_run_started: 2026-12-01
 first_fill: 2026-12-03
-last_updated: 2026-12-08
+last_updated: 2026-12-10
 last_deploy: 2026-12-08
 sibling: Vantage
 stack: [React 18, Vite 5, TypeScript, Supabase Postgres, Netlify Functions]
@@ -49,9 +49,13 @@ As of 8 Dec 2026, valued at the 7 Dec close:
 - Ledger and broker matched every weeknight since the run began.
 - `momentum-1` (moving-average rule) is parked: no money, empty share list.
 - AI research agent: started on 8 Dec with £100 and six London shares on
-  its list (AZN, HSBA, REL, RIO, SHEL, ULVR, all priced); both research keys
-  set in Netlify. First research run due 08:05 UTC on 9 Dec, first orders
-  possible at 09:11.
+  its list (AZN, HSBA, REL, RIO, SHEL, ULVR, all priced). First run 9 Dec at
+  08:05 UTC: read 12 articles about the 6 shares in about a minute, for
+  roughly $0.17 of AI, and wrote 6 notes, all hold (mostly price pages,
+  market wraps and analyst opinions, nothing it judged concrete). Its
+  forecasts were all about 50%, as instructed. The 09:11 and 13:11 runs
+  placed nothing, as expected; its £100 is still cash.
+- Ledger cash matched the paper broker (£207.79) after that day's check.
 - The pool is empty: all £500 is with agents.
 - Alerts: not confirmed set up (?).
 
@@ -95,8 +99,9 @@ As of 8 Dec 2026, valued at the 7 Dec close:
 From the owner's own requests, `CLAUDE.md` and `docs/KNOWN-GAPS.md`:
 
 - Leave the run to 60 trading days; add capital only as an agent earns it.
-- Check the research agent's first notes after 08:05 UTC on 9 Dec, and
-  whether it placed anything at 09:11.
+- Watch whether the news search keeps returning quote pages and market
+  wraps rather than company news (?). If most notes say "nothing relevant",
+  the search query may need tightening.
 - First forecasts are scored around 7 Jan; the record says nothing useful
   until 30 are scored, around February at six notes a day (?).
 - Optional: place a first My own picks trade; set up alerts
@@ -138,6 +143,7 @@ From the owner's own requests, `CLAUDE.md` and `docs/KNOWN-GAPS.md`:
 
 | Date | Change |
 |---|---|
+| 9 Dec | First research run: 12 articles, 6 notes, all hold; no orders |
 | 8 Dec | Wide three-column layout; living agent cards; "What happened" feed; research forecast record and memory |
 | 8 Dec | Research agent given £100 and six shares |
 | 8 Dec | Research keys added; site redeployed; research agent created |
